@@ -161,6 +161,17 @@ ruleTester.run("no-unsafe-parameter-defaults", noUnsafeParameterDefaults, {
     "function read(value = 1): number { return value; }",
     "function read({ value = 1 }: { value?: number } = {}): number { return value; }",
     "function read(values: readonly number[] = []): number { return values.length; }",
+    "function read({ value: localValue }: { value: string }): string { return localValue; }",
+    "function read({ value: localValue = 1 }: { value?: number } = {}): number { return localValue; }",
+    `const sendMessage = Effect.fnUntraced(function* (
+      conversations: Conversations,
+      { conversationId, message: fields }: SendInput,
+    ) {
+      return yield* conversations.send(conversationId, fields);
+    });`,
+    `function readEventResult({ conversationId, after: cursor }: ReadInput): EventQuery {
+      return { conversationId, cursor };
+    }`,
   ],
   invalid: [
     {
@@ -188,7 +199,19 @@ ruleTester.run("no-unsafe-parameter-defaults", noUnsafeParameterDefaults, {
       errors: [{ messageId: "computedDestructuring" }],
     },
     {
-      code: "function read({ value: localValue }: { value: string }): string { return localValue; }",
+      code: "function read({ value: localValue = load() }: { value?: string }): string { return localValue; }",
+      errors: [{ messageId: "sideEffect" }],
+    },
+    {
+      code: "function read({ value: [first] }: { value: string[] }): string { return first; }",
+      errors: [{ messageId: "nestedDestructuring" }],
+    },
+    {
+      code: "function read({ user: { name } = {} }: { user?: { name?: string } }): unknown { return name; }",
+      errors: [{ messageId: "nestedDestructuring" }],
+    },
+    {
+      code: "function read({ 1: first }: readonly string[]): string { return first; }",
       errors: [{ messageId: "computedDestructuring" }],
     },
   ],

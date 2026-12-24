@@ -184,16 +184,15 @@ function reportUnsafeObjectProperty(
     context.report({ node: property.value, messageId: "nestedDestructuring" });
     return;
   }
-  if (
-    property.computed ||
-    property.key.type !== AST_NODE_TYPES.Identifier ||
-    !property.shorthand
-  ) {
+  if (property.computed || property.key.type !== AST_NODE_TYPES.Identifier) {
     context.report({ node: property.key, messageId: "computedDestructuring" });
   }
 }
 
 function nestedPattern(node: TSESTree.Node): boolean {
+  if (node.type === AST_NODE_TYPES.AssignmentPattern) {
+    return nestedPattern(node.left);
+  }
   return node.type === AST_NODE_TYPES.ArrayPattern || node.type === AST_NODE_TYPES.ObjectPattern;
 }
 
