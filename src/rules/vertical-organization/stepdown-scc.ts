@@ -1,6 +1,7 @@
 /**
- * @file Uses Tarjan components to forgive recursive cycles while selecting
- * same-band call edges that reverse component-level declaration order.
+ * @file Uses Tarjan components to forgive recursive cycles and shared helpers
+ * while selecting same-band call edges that reverse component-level
+ * declaration order.
  */
 
 import type { Edge, Implementation, Violation } from "./stepdown-model.js";
@@ -12,16 +13,34 @@ interface Component {
 }
 
 /**
- * Filters call edges that place a caller after a callee outside the caller's
- * strongly connected component.
+ * Filters same-band call edges that place a caller after a callee outside the
+ * caller's strongly connected component. A callee that several functions
+ * outside its own component call is a shared helper with no single caller to
+ * sit below, so its edges are never violations.
  *
- * @param edges Resolved same-band call edges.
+ * @param edges Resolved call edges between implementations of one container.
  * @returns Violations carrying each offending edge and, when the caller sits in
  * a declaration cycle, the cycle member that actually follows the callee.
  */
 export function violatingEdges(edges: readonly Edge[]): readonly Violation[] {
-  const componentByMember = componentMembers(stronglyConnectedComponents(edges));
-  return edges.flatMap((edge) => violationFor(edge, componentByMember));
+  const sameBand = edges.filter((edge) => edge.caller.band === edge.callee.band);
+  const componentByMember = componentMembers(stronglyConnectedComponents(sameBand));
+  const shared = sharedCallees(edges, componentByMember);
+  return sameBand.flatMap((edge) => shared.has(edge.callee) ? [] : violationFor(edge, componentByMember));
+}
+
+function sharedCallees(
+  edges: readonly Edge[],
+  componentByMember: ReadonlyMap<Implementation, Component>,
+): ReadonlySet<Implementation> {
+  const callers = new Map<Implementation, Set<Implementation>>();
+  for (const edge of edges) {
+    // A callee with no same-band edge has no component and no violation to forgive.
+    if (componentByMember.get(edge.caller) !== componentByMember.get(edge.callee)) {
+      callers.set(edge.callee, (callers.get(edge.callee) ?? new Set<Implementation>()).add(edge.caller));
+    }
+  }
+  return new Set([...callers].flatMap(([callee, outside]) => outside.size > 1 ? [callee] : []));
 }
 
 function violationFor(

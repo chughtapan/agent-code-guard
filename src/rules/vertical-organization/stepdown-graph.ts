@@ -1,6 +1,6 @@
 /**
  * @file Resolves unshadowed local function and `this`-method calls into
- * same-band edges before retaining narrative-order violations.
+ * same-container edges before retaining narrative-order violations.
  */
 
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from "@typescript-eslint/utils";
@@ -16,7 +16,7 @@ interface EdgeCollection {
 }
 
 /**
- * Collects same-band local call edges whose declaration order violates the
+ * Collects local call edges whose declaration order violates the
  * caller-before-callee narrative.
  *
  * @param calls Calls found in the source file.
@@ -45,6 +45,42 @@ export function collectViolatingEdges(
   return violatingEdges([...edges.values()]);
 }
 
+/**
+ * Finds the top-level functions that a function earlier in the file calls, so
+ * each one already sits below a caller in the file's narrative.
+ *
+ * @param calls Calls found in the source file.
+ * @param implementations Eligible function and method implementations.
+ * @param sourceCode ESLint source and scope model.
+ * @returns Top-level implementations declared after a call made inside a function.
+ */
+export function collectCalleesBelowCaller(
+  calls: readonly TSESTree.CallExpression[],
+  implementations: readonly Implementation[],
+  sourceCode: Readonly<TSESLint.SourceCode>,
+): ReadonlySet<Implementation> {
+  const targets = uniqueTopLevelImplementations(implementations);
+  const callees = new Set<Implementation>();
+  for (const call of calls) {
+    const callee = topLevelCallee(call, targets, sourceCode);
+    // Stryker disable next-line EqualityOperator: Equivalent mutant. A call never starts at the
+    // first character of a function declaration, so the two offsets are never equal.
+    if (callee !== null && call.range[0] < callee.declaration.range[0] && isInsideFunction(call)) {
+      callees.add(callee);
+    }
+  }
+  return callees;
+}
+
+function isInsideFunction(call: TSESTree.CallExpression): boolean {
+  for (let current: TSESTree.Node | null | undefined = call.parent; current != null; current = current.parent) {
+    if (isFunctionBoundary(current)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function collectEdge(
   call: TSESTree.CallExpression,
   collection: EdgeCollection,
@@ -55,7 +91,7 @@ function collectEdge(
   }
   const callee = topLevelCallee(call, collection.topLevelTargets, collection.sourceCode) ??
     classCallee(call, caller, collection.classTargets);
-  if (callee === null || caller.container !== callee.container || caller.band !== callee.band) {
+  if (callee === null || caller.container !== callee.container) {
     return;
   }
   rememberEarliestEdge(collection.edges, { caller, callee, call });
