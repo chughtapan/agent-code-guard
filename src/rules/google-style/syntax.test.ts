@@ -169,6 +169,9 @@ ruleTester.run("no-unsafe-parameter-defaults", noUnsafeParameterDefaults, {
     ) {
       return yield* conversations.send(conversationId, fields);
     });`,
+    "const read = ({ default: fallback, ...rest }: Options) => [fallback, rest];",
+    "class Reader { read({ value: localValue }: { value: string }): string { return localValue; } }",
+    "function read(): void { const { value = load() } = source; use(value); }",
     `function readEventResult({ conversationId, after: cursor }: ReadInput): EventQuery {
       return { conversationId, cursor };
     }`,
@@ -213,6 +216,18 @@ ruleTester.run("no-unsafe-parameter-defaults", noUnsafeParameterDefaults, {
     {
       code: "function read({ 1: first }: readonly string[]): string { return first; }",
       errors: [{ messageId: "computedDestructuring" }],
+    },
+    {
+      code: "function read({ value: localValue = load() }: { value?: string } = {}): unknown { return localValue; }",
+      errors: [{ messageId: "sideEffect" }],
+    },
+    {
+      code: "function read({ value = load() }: { value?: string } = {}): unknown { return value; }",
+      errors: [{ messageId: "sideEffect" }],
+    },
+    {
+      code: "function read([first = load()]: readonly string[] = []): unknown { return first; }",
+      errors: [{ messageId: "sideEffect" }],
     },
   ],
 });

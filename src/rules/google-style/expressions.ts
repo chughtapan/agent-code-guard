@@ -13,6 +13,7 @@ const PURE_LEAF_TYPES: ReadonlySet<string> = new Set([
 
 const PARAMETER_WRAPPER_TYPES: ReadonlySet<string> = new Set([
   AST_NODE_TYPES.ArrayPattern,
+  AST_NODE_TYPES.AssignmentPattern,
   AST_NODE_TYPES.ObjectPattern,
   AST_NODE_TYPES.Property,
   AST_NODE_TYPES.RestElement,
