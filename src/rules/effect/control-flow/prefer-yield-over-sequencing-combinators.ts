@@ -15,7 +15,6 @@ const SEQUENCING_COMBINATORS: ReadonlySet<string> = new Set([
   "zipLeft",
   "tap",
   "as",
-  "asVoid",
 ]);
 
 /**
@@ -61,7 +60,7 @@ interface SequencingReference {
 }
 
 // A call of the combinator itself, or a `pipe` call that receives the
-// combinator uncalled, as in `effect.pipe(Effect.asVoid)`.
+// combinator uncalled, as in `pipe(first, Effect.flatMap)`.
 function sequencingReferences(
   sourceCode: Readonly<TSESLint.SourceCode>,
   call: TSESTree.CallExpression,

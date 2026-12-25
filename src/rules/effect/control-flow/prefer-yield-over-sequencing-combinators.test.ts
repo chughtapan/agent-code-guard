@@ -22,7 +22,7 @@ const ruleTester = new RuleTester({
 });
 
 const RULE_ID = "agent-code-guard/prefer-yield-over-sequencing-combinators";
-const SEQUENCING_NAMES = ["flatMap", "andThen", "zipRight", "zipLeft", "tap", "as", "asVoid"] as const;
+const SEQUENCING_NAMES = ["flatMap", "andThen", "zipRight", "zipLeft", "tap", "as"] as const;
 // prettier-ignore
 const POLICY_NAMES = [
   "map", "mapError", "retry", "timeout", "catchTag", "catchTags", "catchAll", "orDie",
@@ -104,8 +104,16 @@ ruleTester.run("prefer-yield-over-sequencing-combinators", rule, {
       // Only a pipe call sequences a combinator that is passed uncalled.
       code: `
         import { Effect } from "effect";
-        const combinators = [Effect.asVoid];
-        register(Effect.asVoid);
+        const combinators = [Effect.flatMap];
+        register(Effect.flatMap);
+      `,
+    },
+    {
+      // social-harness tests/integration/server-fixture.ts: asVoid discards a value, as map changes one.
+      code: `
+        import { Effect, Fiber } from "effect";
+        const stop = () => Effect.runPromise(Effect.asVoid(Fiber.interrupt(fiber)));
+        const stopPiped = () => Effect.runPromise(Fiber.interrupt(fiber).pipe(Effect.asVoid));
       `,
     },
   ],
@@ -157,12 +165,12 @@ ruleTester.run("prefer-yield-over-sequencing-combinators", rule, {
       errors: [{ messageId: "sequencingCombinator", data: { name: "flatMap" } }],
     },
     {
-      // social-harness tests/integration/server-fixture.ts: asVoid is passed uncalled.
+      // A combinator passed to a pipe uncalled.
       code: `
-        import { Effect, Fiber } from "effect";
-        const stop = () => Effect.runPromise(Fiber.interrupt(fiber).pipe(Effect.asVoid));
+        import { Effect, pipe } from "effect";
+        const next = pipe(first, Effect.flatMap);
       `,
-      errors: [{ messageId: "sequencingCombinator", data: { name: "asVoid" } }],
+      errors: [{ messageId: "sequencingCombinator", data: { name: "flatMap" } }],
     },
     {
       code: `
@@ -216,20 +224,14 @@ ruleTester.run("prefer-yield-over-sequencing-combinators", rule, {
         const next = flatMap(first, second);
         const done = discard(next);
       `,
-      errors: [
-        { messageId: "sequencingCombinator", data: { name: "flatMap" } },
-        { messageId: "sequencingCombinator", data: { name: "asVoid" } },
-      ],
+      errors: [{ messageId: "sequencingCombinator", data: { name: "flatMap" } }],
     },
     {
       code: `
         import { Effect, pipe } from "effect";
         const next = pipe(first, Effect.flatMap(second), Effect.asVoid);
       `,
-      errors: [
-        { messageId: "sequencingCombinator", data: { name: "flatMap" } },
-        { messageId: "sequencingCombinator", data: { name: "asVoid" } },
-      ],
+      errors: [{ messageId: "sequencingCombinator", data: { name: "flatMap" } }],
     },
     {
       // The rule applies to test files as well.

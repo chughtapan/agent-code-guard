@@ -86,7 +86,7 @@ another formatter independently.
 | [`tag-discriminant`](docs/rules/effect/tag-discriminant.md) | Manual `_tag` checks on Effect-flavored tagged unions (`Effect`, `Either`, `Option`, `Cause`, `Exit`, `Data.TaggedError`, …); type-aware through the main presets |
 | [`gen-finally`](docs/rules/effect/scope/gen-finally.md) | `try/finally` inside a generator passed to `Effect.gen` / `Effect.fn` / `Effect.fnUntraced`, where the `finally` block is skipped when a yielded effect fails |
 | [`no-effect-error-coalescing`](docs/rules/effect/no-effect-error-coalescing.md) | `Effect.mapError` / `catchAll` wrappers that collapse typed error variants into one broad error |
-| [`prefer-yield-over-sequencing-combinators`](docs/rules/effect/control-flow/prefer-yield-over-sequencing-combinators.md) | `Effect.flatMap` / `andThen` / `zipRight` / `zipLeft` / `tap` / `as` / `asVoid`, called directly or inside `.pipe(...)`, where `yield*` statements in a generator state the same steps one per line; `strict` only |
+| [`prefer-yield-over-sequencing-combinators`](docs/rules/effect/control-flow/prefer-yield-over-sequencing-combinators.md) | `Effect.flatMap` / `andThen` / `zipRight` / `zipLeft` / `tap` / `as`, called directly or inside `.pipe(...)`, where `yield*` statements in a generator state the same steps one per line; `strict` only |
 
 ### Manual algebra
 

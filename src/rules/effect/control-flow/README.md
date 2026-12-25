@@ -7,6 +7,6 @@ nested combinator calls.
 
 | File                                          | Rule                                       | What it flags                                                                                                                          |
 | --------------------------------------------- | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `prefer-yield-over-sequencing-combinators.ts` | `prefer-yield-over-sequencing-combinators` | `Effect.flatMap` / `andThen` / `zipRight` / `zipLeft` / `tap` / `as` / `asVoid`, called directly or passed to `pipe`. `strict` preset. |
+| `prefer-yield-over-sequencing-combinators.ts` | `prefer-yield-over-sequencing-combinators` | `Effect.flatMap` / `andThen` / `zipRight` / `zipLeft` / `tap` / `as`, called directly or passed to `pipe`. `strict` preset. |
 
 The `index.ts` here exports `controlFlowRules`, which the parent `effect/index.ts` spreads into the package's full rule map.

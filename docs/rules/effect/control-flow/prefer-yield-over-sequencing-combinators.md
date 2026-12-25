@@ -1,6 +1,6 @@
 # `agent-code-guard/prefer-yield-over-sequencing-combinators`
 
-**What it flags:** A use of an `Effect` combinator whose only job is to run one effect after another: `Effect.flatMap`, `Effect.andThen`, `Effect.zipRight`, `Effect.zipLeft`, `Effect.tap`, `Effect.as`, and `Effect.asVoid`. Both forms are reported: the direct call `Effect.flatMap(first, next)` and the argument inside a pipe, `first.pipe(Effect.flatMap(next))` or `first.pipe(Effect.asVoid)`.
+**What it flags:** A use of an `Effect` combinator whose only job is to run one effect after another: `Effect.flatMap`, `Effect.andThen`, `Effect.zipRight`, `Effect.zipLeft`, `Effect.tap`, and `Effect.as`. Both forms are reported: the direct call `Effect.flatMap(first, next)` and the argument inside a pipe, `first.pipe(Effect.flatMap(next))`.
 
 **Why:** A function that runs three steps in order should read as three lines. A chain of sequencing combinators states the same order through nested calls and callbacks, so the reader has to unfold it. Inside `Effect.gen` or `Effect.fn`, each step is one `yield*` statement, values have names, and an early return is a plain `if`.
 
@@ -43,7 +43,6 @@ Each combinator has a statement form:
 | `Effect.zipLeft(first, second)` | `const value = yield* first; yield* second; return value;` |
 | `Effect.tap(first, observe)`    | `const value = yield* first; yield* observe(value); return value;` |
 | `Effect.as(first, value)`       | `yield* first; return value;`                           |
-| `Effect.asVoid(first)`          | `yield* first;`                                         |
 
 ## Detection
 
@@ -54,7 +53,7 @@ The rule follows the import, not the name. It reports a member of the `Effect` m
 - `import * as fx from "effect"`, as `fx.Effect.flatMap(...)`;
 - `import { flatMap } from "effect/Effect"`, called as `flatMap(...)`.
 
-A combinator that is passed without being called, such as `Effect.asVoid`, is reported when it is an argument of a `pipe` call.
+A combinator that is passed without being called, such as `Effect.flatMap`, is reported when it is an argument of a `pipe` call.
 
 The rule does **not** fire on:
 
