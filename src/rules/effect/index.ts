@@ -4,6 +4,7 @@
  * entry.
  */
 
+import { controlFlowRules } from "./control-flow/index.js";
 import { discriminantsRules } from "./discriminants/index.js";
 import { errorRules } from "./error/index.js";
 import { observabilityRules } from "./observability/index.js";
@@ -13,12 +14,14 @@ import { scopeRules } from "./scope/index.js";
 
 /**
  * Effect rule family. Aggregates the per-subfamily rule maps:
+ * control flow (sequencing combinators vs `yield*` statements),
  * discriminants (`_tag` / `Either` checks), error handling (`Effect.fail`,
  * coalescing, raw promises), observability (spans, log annotations),
  * runtime (fork lifecycle, scope-bound `runPromise`), schema (decode at
  * boundary, no `Schema.Type` casts), and scope/finalizer placement.
  */
 export const effectRules = {
+  ...controlFlowRules,
   ...discriminantsRules,
   ...errorRules,
   ...observabilityRules,

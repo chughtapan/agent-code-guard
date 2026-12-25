@@ -16,6 +16,7 @@ The folder is organized by Effect concern. Each sub-family has its own
 | [`schema/`](./schema/README.md)               | `@effect/schema` decode boundaries (no bare casts, prefer Effect-returning decoders)            |
 | [`observability/`](./observability/README.md) | logger config, `Effect.log` shape, `withSpan` boundaries, span annotations                      |
 | [`runtime/`](./runtime/README.md)             | Promise interop, concurrency options, platform packages, config redaction                       |
+| [`control-flow/`](./control-flow/README.md)   | sequencing combinators that read better as `yield*` statements in a generator                   |
 
 The `index.ts` here is the family facade: it imports each sub-family's
 rule map and spreads them into a single `effectRules` export consumed

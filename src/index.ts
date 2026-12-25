@@ -179,6 +179,12 @@ const strictComplexityRuleEntries: Record<string, TSESLint.Linter.RuleEntry> = {
   "sonarjs/too-many-break-or-continue-in-loop": "error",
 };
 
+// Readability rules that ask for a rewrite of working code, so they stay
+// out of `recommended`.
+const strictReadabilityRuleEntries: Record<string, TSESLint.Linter.RuleEntry> = {
+  "agent-code-guard/prefer-yield-over-sequencing-combinators": "error",
+};
+
 const typeAwareLanguageOptions: NonNullable<PluginConfig["languageOptions"]> = {
   ecmaVersion: 2022,
   parser: tseslint.parser,
@@ -232,6 +238,7 @@ export const plugin: AgentCodeGuardPlugin = {
         ...documentationPresetRuleEntries,
         ...recommendedSyntaxRuleEntries,
         ...strictComplexityRuleEntries,
+        ...strictReadabilityRuleEntries,
       },
       settings: bundledSettings,
     },
