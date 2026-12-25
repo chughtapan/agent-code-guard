@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.0.26] - 2026-12-25
+
+### Added
+
+- `prefer-values-above-functions`. A constant, schema or enum is reported when
+  a function sits above it. A value that needs a function constant or a class
+  when the module loads is left where it is.
+- `prefer-type-below-first-use`. A type or interface is reported when other
+  declarations separate it from its first user. It may sit below that user,
+  directly above it, beside the value it shares a name with, or beside the
+  value it is derived from with `typeof`.
+- Both enforce at `error` wherever the vertical-organization rules are on.
+  The plugin's public surface goes from 65 rules to 67.
+
+### Changed
+
+- `prefer-stepdown-function-order` also orders function constants and
+  `Effect.fn` constants. A constant that holds an Effect or Layer program is
+  ordered as a function; the `programConstructors` option lists what counts.
+- `require-stable-file-shell` takes `entryLink`. The `@file` comment's link to
+  the entry point is checked only when it is set to `exported`.
+- The presets set `no-use-before-define` to check enums and to leave variables
+  and classes to the rules above.
+
 ## [0.0.25] - 2026-12-24
 
 ### Added
