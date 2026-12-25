@@ -5,7 +5,7 @@
  */
 
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from "@typescript-eslint/utils";
-import type { Container, Edge, FunctionImplementation, Implementation, Violation } from "./stepdown-model.js";
+import type { Container, Edge, Implementation, Violation } from "./stepdown-model.js";
 import { cycleMembership, violatingEdges } from "./stepdown-scc.js";
 import { collectTopLevelUses, isFunctionBoundary, type TopLevelUse } from "./stepdown-uses.js";
 
@@ -23,7 +23,7 @@ import { collectTopLevelUses, isFunctionBoundary, type TopLevelUse } from "./ste
 export function collectCallOrder(
   calls: readonly TSESTree.CallExpression[],
   implementations: readonly Implementation[],
-  byFunction: WeakMap<FunctionImplementation, Implementation>,
+  byFunction: WeakMap<TSESTree.Node, Implementation>,
   sourceCode: Readonly<TSESLint.SourceCode>,
 ): CallOrder {
   const collection: EdgeCollection = {
@@ -95,7 +95,7 @@ function calleesBelowCaller(
 
 function collectClassCall(
   call: TSESTree.CallExpression,
-  byFunction: WeakMap<FunctionImplementation, Implementation>,
+  byFunction: WeakMap<TSESTree.Node, Implementation>,
   targets: ReadonlyMap<Container, ReadonlyMap<string, Implementation>>,
   edges: Map<string, Edge>,
 ): void {
@@ -108,7 +108,7 @@ function collectClassCall(
 
 function ownerOfCall(
   call: TSESTree.CallExpression,
-  byFunction: WeakMap<FunctionImplementation, Implementation>,
+  byFunction: WeakMap<TSESTree.Node, Implementation>,
 ): Implementation | null {
   for (let current: TSESTree.Node | null | undefined = call.parent; current != null; current = current.parent) {
     if (isFunctionBoundary(current)) {

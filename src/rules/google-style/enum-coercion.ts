@@ -15,6 +15,36 @@ import { PRINCIPLE_URL } from "../utils/principles.js";
 import { requireServices } from "../utils/typed-linter/index.js";
 import { isUnshadowedGlobal } from "../utils/unshadowed-global.js";
 
+/**
+ * Rejects explicit and implicit boolean coercion of enum values.
+ */
+export const noEnumBooleanCoercion = createRule({
+  name: "no-enum-boolean-coercion",
+  meta: {
+    type: "problem",
+    docs: {
+      description:
+        "Enum zero values are falsy; explicit comparisons keep every enum member semantically distinct.",
+      url: PRINCIPLE_URL.EXHAUSTIVENESS,
+    },
+    messages: {
+      enumBoolean:
+        "Do not coerce an enum to boolean; compare it explicitly with the intended enum member.",
+    },
+    schema: [],
+    fixable: undefined,
+    hasSuggestions: false,
+  },
+  defaultOptions: [],
+  create(context) {
+    const services = requireServices(context);
+    if (services === null) {
+      return {};
+    }
+    return enumBooleanListeners(context, services);
+  },
+});
+
 function enumBooleanListeners(
   context: TSESLint.RuleContext<"enumBoolean", []>,
   services: ParserServicesWithTypeInformation,
@@ -103,33 +133,3 @@ function reportBooleanCall(
   }
   reportIfEnum(argument);
 }
-
-/**
- * Rejects explicit and implicit boolean coercion of enum values.
- */
-export const noEnumBooleanCoercion = createRule({
-  name: "no-enum-boolean-coercion",
-  meta: {
-    type: "problem",
-    docs: {
-      description:
-        "Enum zero values are falsy; explicit comparisons keep every enum member semantically distinct.",
-      url: PRINCIPLE_URL.EXHAUSTIVENESS,
-    },
-    messages: {
-      enumBoolean:
-        "Do not coerce an enum to boolean; compare it explicitly with the intended enum member.",
-    },
-    schema: [],
-    fixable: undefined,
-    hasSuggestions: false,
-  },
-  defaultOptions: [],
-  create(context) {
-    const services = requireServices(context);
-    if (services === null) {
-      return {};
-    }
-    return enumBooleanListeners(context, services);
-  },
-});

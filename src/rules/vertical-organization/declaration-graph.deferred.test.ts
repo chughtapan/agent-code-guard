@@ -1,14 +1,15 @@
 /**
- * @file Covers the declarations prefer-declaration-below-first-use reports.
+ * @file Covers the values the declaration graph leaves free to move below
+ * their first user: the references it classifies as deferred, lazy or erased.
  */
 
 import { AST_NODE_TYPES } from "@typescript-eslint/utils";
-import { preferDeclarationBelowFirstUse as rule } from "./prefer-declaration-below-first-use.js";
+import { loadOrderProbe as rule } from "./test-support/load-order-probe.js";
 import { stepdownRuleTester } from "./test-support/stepdown.js";
 
 const ruleTester = stepdownRuleTester();
 
-ruleTester.run("prefer-declaration-below-first-use: reported declarations", rule, {
+ruleTester.run("declaration graph: values no load need holds", rule, {
   valid: [],
   invalid: [
     {
@@ -76,24 +77,6 @@ ruleTester.run("prefer-declaration-below-first-use: reported declarations", rule
       errors: [above("LIMIT", "limits")],
     },
     {
-      name: "an interface and a type above their first function",
-      code: `
-        interface Input { readonly id: string }
-        type Output = { readonly text: string };
-        export function render(input: Input): Output { return { text: input.id }; }
-      `,
-      errors: [above("Input", "render"), above("Output", "render")],
-    },
-    {
-      name: "a type above the interface that uses it",
-      code: `
-        export function send(message: Message) { return message.state; }
-        type State = "open" | "closed";
-        interface Message { readonly state: State }
-      `,
-      errors: [above("State", "Message")],
-    },
-    {
       name: "an internal class above its first user",
       code: `
         class Cache { readonly rows = new Map<string, string>(); }
@@ -102,13 +85,13 @@ ruleTester.run("prefer-declaration-below-first-use: reported declarations", rule
       errors: [above("Cache", "makeCache")],
     },
     {
-      name: "an internal enum and a declared value above their first user",
+      name: "an internal enum above its first user, and a declared value that is erased",
       code: `
         enum Level { Low, High }
         declare const VERSION: string;
         export function describe() { return VERSION + String(Level.High); }
       `,
-      errors: [above("Level", "describe"), above("VERSION", "describe")],
+      errors: [above("Level", "describe")],
     },
     {
       name: "a constant whose load dependent sits below the first user",
@@ -135,7 +118,7 @@ ruleTester.run("prefer-declaration-below-first-use: reported declarations", rule
         type Shape = typeof shape;
         export function area(input: Shape) { return input.side * shape.side; }
       `,
-      errors: [above("shape", "area"), above("Shape", "area")],
+      errors: [above("shape", "area")],
     },
     {
       name: "a value used only as a type takes its first type user",
@@ -202,15 +185,6 @@ ruleTester.run("prefer-declaration-below-first-use: reported declarations", rule
       errors: [above("START", "Counter")],
     },
     {
-      name: "a first user among several declarations of one name",
-      code: `
-        interface Options { readonly limit: number }
-        export function limit(options: Options) { return options.limit; }
-        interface Options { readonly name: string }
-      `,
-      errors: [above("Options", "limit")],
-    },
-    {
       name: "a function below the first user does not hold a constant when nothing above calls it",
       code: `
         const ROWS = ["a", "b"];
@@ -238,29 +212,17 @@ ruleTester.run("prefer-declaration-below-first-use: reported declarations", rule
       errors: [above("LIMIT", "handlers")],
     },
     {
-      name: "a type that shares its name with a value declared below the type's first user",
+      name: "a statement that declares nothing between a value and its first user holds nothing",
       code: `
-        type Row = typeof Row.Type;
-        export function first(rows: readonly Row[]) { return rows[0]; }
-        const Row = Schema.Struct({ id: Schema.String });
-        export const decodeRow = Schema.decodeUnknown(Row);
-      `,
-      errors: [above("Row", "first")],
-    },
-    {
-      name: "a value built from literals above a statement that runs for its effect",
-      code: `
-        const NAMES = { first: "a", rest: ["b", \`c\`], sign: -1, read: () => 1 } as const;
-        const count: number | undefined = undefined;
-        let pending: string;
+        const started = Date.now();
         console.info("starting");
-        function report() { return [NAMES, count, pending]; }
+        function report() { return Date.now() - started; }
       `,
-      errors: [above("NAMES", "report"), above("pending", "report")],
+      errors: [above("started", "report")],
     },
   ],
 });
 
 function above(name: string, user: string) {
-  return { messageId: "declarationAboveFirstUse" as const, data: { name, user } };
+  return { messageId: "freeAboveFirstUse" as const, data: { name, user } };
 }

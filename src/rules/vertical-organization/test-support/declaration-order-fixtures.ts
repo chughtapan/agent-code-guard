@@ -1,7 +1,6 @@
 /**
  * @file Lists runnable module layouts where evaluation order forces a
- * declaration above its dependent, so prefer-declaration-below-first-use
- * leaves it alone.
+ * declaration above its dependent, so the declaration graph holds it there.
  */
 
 /** The constant the layer fixtures read through a lazy body. */
@@ -19,7 +18,7 @@ export const LAYER_STATEMENTS = [
 export const LAYER_RESULT_STATEMENT = "export const consumerResult = `${settingsLayer.key} ${settingsLayer.build()}`;";
 
 /**
- * Layouts the rule leaves alone: the module loads as written and throws once
+ * Layouts the graph holds: the module loads as written and throws once
  * the declaration moves below the statement that evaluates it.
  */
 export const FORCED_FIXTURES: readonly OrderFixture[] = [

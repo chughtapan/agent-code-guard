@@ -7,58 +7,6 @@ import { AST_NODE_TYPES, type TSESLint, type TSESTree } from "@typescript-eslint
 import { createRule } from "../utils/create-rule.js";
 import { PRINCIPLE_URL } from "../utils/principles.js";
 
-function belongsToStaticMember(node: TSESTree.ThisExpression): boolean {
-  let current: TSESTree.Node | undefined = node.parent;
-  while (current !== undefined) {
-    const staticValue = staticMemberValue(current);
-    if (staticValue !== null) {
-      return staticValue;
-    }
-    if (endsStaticThisLookup(current)) {
-      return false;
-    }
-    current = current.parent;
-  }
-  return false;
-}
-
-function staticMemberValue(node: TSESTree.Node): boolean | null {
-  if (
-    node.type === AST_NODE_TYPES.MethodDefinition ||
-    node.type === AST_NODE_TYPES.TSAbstractMethodDefinition
-  ) {
-    return node.static;
-  }
-  if (
-    node.type === AST_NODE_TYPES.AccessorProperty ||
-    node.type === AST_NODE_TYPES.PropertyDefinition ||
-    node.type === AST_NODE_TYPES.TSAbstractAccessorProperty ||
-    node.type === AST_NODE_TYPES.TSAbstractPropertyDefinition
-  ) {
-    return node.static;
-  }
-  if (node.type === AST_NODE_TYPES.StaticBlock) {
-    return true;
-  }
-  return null;
-}
-
-function endsStaticThisLookup(node: TSESTree.Node): boolean {
-  if (isFunctionBoundary(node)) {
-    return node.parent?.type !== AST_NODE_TYPES.MethodDefinition;
-  }
-  return (
-    node.type === AST_NODE_TYPES.ClassDeclaration || node.type === AST_NODE_TYPES.ClassExpression
-  );
-}
-
-function isFunctionBoundary(node: TSESTree.Node): boolean {
-  return (
-    node.type === AST_NODE_TYPES.FunctionDeclaration ||
-    node.type === AST_NODE_TYPES.FunctionExpression
-  );
-}
-
 /**
  * Rejects dynamic `this` access in static members.
  */
@@ -121,38 +69,6 @@ export const noPrivateIdentifiers = createRule({
   },
 });
 
-function reportRedundantPublic(
-  context: Readonly<TSESLint.RuleContext<"redundantPublic", []>>,
-  node:
-    | TSESTree.AccessorProperty
-    | TSESTree.MethodDefinition
-    | TSESTree.PropertyDefinition
-    | TSESTree.TSAbstractAccessorProperty
-    | TSESTree.TSAbstractMethodDefinition
-    | TSESTree.TSAbstractPropertyDefinition,
-): void {
-  const reportNode = publicMemberNode(node);
-  if (reportNode === null) {
-    return;
-  }
-  context.report({ node: reportNode, messageId: "redundantPublic" });
-}
-
-function publicMemberNode(
-  node:
-    | TSESTree.AccessorProperty
-    | TSESTree.MethodDefinition
-    | TSESTree.PropertyDefinition
-    | TSESTree.TSAbstractAccessorProperty
-    | TSESTree.TSAbstractMethodDefinition
-    | TSESTree.TSAbstractPropertyDefinition,
-): TSESTree.Node | null {
-  if (node.accessibility !== "public") {
-    return null;
-  }
-  return node.key;
-}
-
 /**
  * Rejects redundant explicit public modifiers.
  */
@@ -202,3 +118,87 @@ export const noRedundantPublic = createRule({
     };
   },
 });
+
+function belongsToStaticMember(node: TSESTree.ThisExpression): boolean {
+  let current: TSESTree.Node | undefined = node.parent;
+  while (current !== undefined) {
+    const staticValue = staticMemberValue(current);
+    if (staticValue !== null) {
+      return staticValue;
+    }
+    if (endsStaticThisLookup(current)) {
+      return false;
+    }
+    current = current.parent;
+  }
+  return false;
+}
+
+function staticMemberValue(node: TSESTree.Node): boolean | null {
+  if (
+    node.type === AST_NODE_TYPES.MethodDefinition ||
+    node.type === AST_NODE_TYPES.TSAbstractMethodDefinition
+  ) {
+    return node.static;
+  }
+  if (
+    node.type === AST_NODE_TYPES.AccessorProperty ||
+    node.type === AST_NODE_TYPES.PropertyDefinition ||
+    node.type === AST_NODE_TYPES.TSAbstractAccessorProperty ||
+    node.type === AST_NODE_TYPES.TSAbstractPropertyDefinition
+  ) {
+    return node.static;
+  }
+  if (node.type === AST_NODE_TYPES.StaticBlock) {
+    return true;
+  }
+  return null;
+}
+
+function endsStaticThisLookup(node: TSESTree.Node): boolean {
+  if (isFunctionBoundary(node)) {
+    return node.parent?.type !== AST_NODE_TYPES.MethodDefinition;
+  }
+  return (
+    node.type === AST_NODE_TYPES.ClassDeclaration || node.type === AST_NODE_TYPES.ClassExpression
+  );
+}
+
+function isFunctionBoundary(node: TSESTree.Node): boolean {
+  return (
+    node.type === AST_NODE_TYPES.FunctionDeclaration ||
+    node.type === AST_NODE_TYPES.FunctionExpression
+  );
+}
+
+function reportRedundantPublic(
+  context: Readonly<TSESLint.RuleContext<"redundantPublic", []>>,
+  node:
+    | TSESTree.AccessorProperty
+    | TSESTree.MethodDefinition
+    | TSESTree.PropertyDefinition
+    | TSESTree.TSAbstractAccessorProperty
+    | TSESTree.TSAbstractMethodDefinition
+    | TSESTree.TSAbstractPropertyDefinition,
+): void {
+  const reportNode = publicMemberNode(node);
+  if (reportNode === null) {
+    return;
+  }
+  context.report({ node: reportNode, messageId: "redundantPublic" });
+}
+
+function publicMemberNode(
+  node:
+    | TSESTree.AccessorProperty
+    | TSESTree.MethodDefinition
+    | TSESTree.PropertyDefinition
+    | TSESTree.TSAbstractAccessorProperty
+    | TSESTree.TSAbstractMethodDefinition
+    | TSESTree.TSAbstractPropertyDefinition,
+): TSESTree.Node | null {
+  if (node.accessibility !== "public") {
+    return null;
+  }
+  return node.key;
+}

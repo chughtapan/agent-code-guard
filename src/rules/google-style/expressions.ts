@@ -6,6 +6,69 @@ import { AST_NODE_TYPES, type TSESTree } from "@typescript-eslint/utils";
 import { createRule } from "../utils/create-rule.js";
 import { PRINCIPLE_URL } from "../utils/principles.js";
 
+const PURE_LEAF_TYPES: ReadonlySet<string> = new Set([
+  AST_NODE_TYPES.Identifier,
+  AST_NODE_TYPES.Literal,
+]);
+
+const PARAMETER_WRAPPER_TYPES: ReadonlySet<string> = new Set([
+  AST_NODE_TYPES.ArrayPattern,
+  AST_NODE_TYPES.AssignmentPattern,
+  AST_NODE_TYPES.ObjectPattern,
+  AST_NODE_TYPES.Property,
+  AST_NODE_TYPES.RestElement,
+  AST_NODE_TYPES.TSParameterProperty,
+]);
+
+/**
+ * Rejects side effects and non-empty fallback values in default parameters.
+ */
+export const noUnsafeParameterDefaults = createRule({
+  name: "no-unsafe-parameter-defaults",
+  meta: {
+    type: "problem",
+    docs: {
+      description:
+        "Default parameters execute at call time; pure empty destructuring defaults keep omitted arguments predictable.",
+      url: PRINCIPLE_URL.TYPES_BEAT_TESTS,
+    },
+    messages: {
+      computedDestructuring:
+        "Object parameter destructuring must use unquoted, non-computed property names.",
+      destructuringDefault:
+        "Optional destructured parameters must default to an empty object or array; put member defaults on the left-hand side.",
+      nestedDestructuring:
+        "Keep object parameter destructuring to one level; move nested extraction into the function body.",
+      sideEffect:
+        "Default parameter initializers must not call, construct, mutate, await, yield, or read a potentially effectful property.",
+    },
+    schema: [],
+    fixable: undefined,
+    hasSuggestions: false,
+  },
+  defaultOptions: [],
+  create(context) {
+    return {
+      AssignmentPattern(node) {
+        if (!isFunctionParameterDefault(node)) {
+          return;
+        }
+        if (!hasEmptyDestructuringDefault(node)) {
+          context.report({ node: node.right, messageId: "destructuringDefault" });
+          return;
+        }
+        if (isPureDefault(node.right)) {
+          return;
+        }
+        context.report({ node: node.right, messageId: "sideEffect" });
+      },
+      ObjectPattern(node) {
+        reportUnsafeObjectParameter(context, node);
+      },
+    };
+  },
+});
+
 function isFunctionParameterDefault(node: TSESTree.AssignmentPattern): boolean {
   let current: TSESTree.Node = node;
   while (current.parent !== undefined) {
@@ -20,15 +83,6 @@ function isFunctionParameterDefault(node: TSESTree.AssignmentPattern): boolean {
   }
   return false;
 }
-
-const PARAMETER_WRAPPER_TYPES: ReadonlySet<string> = new Set([
-  AST_NODE_TYPES.ArrayPattern,
-  AST_NODE_TYPES.AssignmentPattern,
-  AST_NODE_TYPES.ObjectPattern,
-  AST_NODE_TYPES.Property,
-  AST_NODE_TYPES.RestElement,
-  AST_NODE_TYPES.TSParameterProperty,
-]);
 
 function hasEmptyDestructuringDefault(node: TSESTree.AssignmentPattern): boolean {
   if (node.left.type === AST_NODE_TYPES.ObjectPattern) {
@@ -63,11 +117,6 @@ function isPureDefault(node: TSESTree.Node): boolean {
   }
   return false;
 }
-
-const PURE_LEAF_TYPES: ReadonlySet<string> = new Set([
-  AST_NODE_TYPES.Identifier,
-  AST_NODE_TYPES.Literal,
-]);
 
 function isPureComposite(node: TSESTree.Node): boolean {
   if (node.type === AST_NODE_TYPES.ArrayExpression) {
@@ -228,52 +277,3 @@ function isDeclarationOnlyFunctionNode(
 function functionOwnsNode(parent: TSESTree.FunctionLike, node: TSESTree.Node): boolean {
   return parent.params.some((parameter) => parameter === node);
 }
-
-/**
- * Rejects side effects and non-empty fallback values in default parameters.
- */
-export const noUnsafeParameterDefaults = createRule({
-  name: "no-unsafe-parameter-defaults",
-  meta: {
-    type: "problem",
-    docs: {
-      description:
-        "Default parameters execute at call time; pure empty destructuring defaults keep omitted arguments predictable.",
-      url: PRINCIPLE_URL.TYPES_BEAT_TESTS,
-    },
-    messages: {
-      computedDestructuring:
-        "Object parameter destructuring must use unquoted, non-computed property names.",
-      destructuringDefault:
-        "Optional destructured parameters must default to an empty object or array; put member defaults on the left-hand side.",
-      nestedDestructuring:
-        "Keep object parameter destructuring to one level; move nested extraction into the function body.",
-      sideEffect:
-        "Default parameter initializers must not call, construct, mutate, await, yield, or read a potentially effectful property.",
-    },
-    schema: [],
-    fixable: undefined,
-    hasSuggestions: false,
-  },
-  defaultOptions: [],
-  create(context) {
-    return {
-      AssignmentPattern(node) {
-        if (!isFunctionParameterDefault(node)) {
-          return;
-        }
-        if (!hasEmptyDestructuringDefault(node)) {
-          context.report({ node: node.right, messageId: "destructuringDefault" });
-          return;
-        }
-        if (isPureDefault(node.right)) {
-          return;
-        }
-        context.report({ node: node.right, messageId: "sideEffect" });
-      },
-      ObjectPattern(node) {
-        reportUnsafeObjectParameter(context, node);
-      },
-    };
-  },
-});

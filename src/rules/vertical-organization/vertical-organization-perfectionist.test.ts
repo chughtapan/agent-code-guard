@@ -9,13 +9,13 @@ import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { verticalOrganizationRuleEntries } from "./rule-entries.js";
 
+const linter = new Linter();
+
 function fix(code: string, ruleId: string): string {
   const result = linter.verifyAndFix(code, enabledRule(ruleId), { filename: "fixture.ts" });
   expect(result.messages).toEqual([]);
   return result.output;
 }
-
-const linter = new Linter();
 
 function enabledRule(ruleId: string): Linter.Config {
   const entry = verticalOrganizationRuleEntries[ruleId];
@@ -39,8 +39,9 @@ describe("vertical-organization Perfectionist PR 2 entries", () => {
     expect(Object.keys(verticalOrganizationRuleEntries).sort((left, right) => left.localeCompare(right))).toEqual([
       "@typescript-eslint/adjacent-overload-signatures",
       "agent-code-guard/no-vacuous-jsdoc",
-      "agent-code-guard/prefer-declaration-below-first-use",
       "agent-code-guard/prefer-stepdown-function-order",
+      "agent-code-guard/prefer-type-below-first-use",
+      "agent-code-guard/prefer-values-above-functions",
       "agent-code-guard/require-stable-file-shell",
       "import-x/first",
       "jsdoc/require-file-overview",

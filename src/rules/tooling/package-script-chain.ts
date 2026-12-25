@@ -2,6 +2,16 @@
  * @file Safely resolves package-script chains to concrete executable commands.
  */
 
+const PACKAGE_RUNNERS: ReadonlySet<string> = new Set(["bun", "npm", "pnpm", "yarn"]);
+
+const SHELL_WORD_PATTERN = /"[^"]*"|'[^']*'|[^\s]+/gu;
+
+const COMMAND_SEPARATOR_PATTERN = /&&/;
+
+const UNSAFE_SHELL_OPERATOR_PATTERN = /(?:\|\||[;|]|(?<!&)&(?!&)|[$`#]|\r|\n)/;
+
+const STANDALONE_RUNNERS: ReadonlySet<string> = new Set(["bunx", "npx"]);
+
 /**
  * Finds an exact executable token across supported package-runner forms.
  * @param tokens Parsed shell tokens.
@@ -115,8 +125,6 @@ function referencedScript(tokens: readonly string[]): ReferencedScript | null {
   return { forwardedArguments: tokens.slice(argumentStart), name };
 }
 
-const PACKAGE_RUNNERS: ReadonlySet<string> = new Set(["bun", "npm", "pnpm", "yarn"]);
-
 interface ReferencedScript {
   readonly forwardedArguments: readonly string[];
   readonly name: string;
@@ -131,8 +139,6 @@ function commandTokens(command: string): readonly string[] | null {
   return tokens.filter((token): token is string => token !== null);
 }
 
-const SHELL_WORD_PATTERN = /"[^"]*"|'[^']*'|[^\s]+/gu;
-
 function normalizedShellWord(word: string): string | null {
   const quote = word[0];
   if ((quote === "'" || quote === '"') && word.at(-1) === quote) {
@@ -140,10 +146,6 @@ function normalizedShellWord(word: string): string | null {
   }
   return /['"\\]/u.test(word) ? null : word;
 }
-
-const COMMAND_SEPARATOR_PATTERN = /&&/;
-
-const UNSAFE_SHELL_OPERATOR_PATTERN = /(?:\|\||[;|]|(?<!&)&(?!&)|[$`#]|\r|\n)/;
 
 /**
  * Finds the binary token in a direct command without trusting arbitrary paths
@@ -166,8 +168,6 @@ function standaloneRunnerIndex(
   const standaloneRunner = STANDALONE_RUNNERS.has(tokens[0] ?? "");
   return standaloneRunner && binaryNames.has(tokens[1] ?? "") ? 1 : null;
 }
-
-const STANDALONE_RUNNERS: ReadonlySet<string> = new Set(["bunx", "npx"]);
 
 function packageExecIndex(
   tokens: readonly string[],

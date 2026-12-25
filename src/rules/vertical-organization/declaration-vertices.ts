@@ -7,6 +7,31 @@ import { AST_NODE_TYPES, type TSESLint, type TSESTree } from "@typescript-eslint
 import type { FunctionNode, GraphOptions, Vertex, VertexIndex, VertexKind } from "./declaration-model.js";
 import { isFunctionExpression, isWrapperCall, withoutTypeWrappers } from "./declaration-wrappers.js";
 
+const STATEMENTS_WITHOUT_VERTEX: ReadonlySet<AST_NODE_TYPES> = new Set([
+  AST_NODE_TYPES.ImportDeclaration,
+  AST_NODE_TYPES.TSImportEqualsDeclaration,
+  AST_NODE_TYPES.ExportAllDeclaration,
+  AST_NODE_TYPES.TSNamespaceExportDeclaration,
+]);
+
+const DEFAULT_EXPORT_DECLARATIONS: ReadonlySet<AST_NODE_TYPES> = new Set([
+  AST_NODE_TYPES.FunctionDeclaration,
+  AST_NODE_TYPES.ClassDeclaration,
+  AST_NODE_TYPES.TSDeclareFunction,
+  AST_NODE_TYPES.TSInterfaceDeclaration,
+  AST_NODE_TYPES.TSEnumDeclaration,
+]);
+
+// `run`, `runSync`, `runPromise`, `runFork`, `runMain`: a statement naming one
+// of them may execute deferred code while the module loads.
+const EFFECT_RUNNER_NAME = /^run(?:[A-Z]|$)/u;
+
+const ERASED_DECLARATIONS: ReadonlySet<AST_NODE_TYPES> = new Set([
+  AST_NODE_TYPES.TSTypeAliasDeclaration,
+  AST_NODE_TYPES.TSInterfaceDeclaration,
+  AST_NODE_TYPES.TSDeclareFunction,
+]);
+
 /**
  * Collects one vertex for each top-level statement that is not an import or a
  * bare export list. Overload signatures belong to their implementation.
@@ -56,21 +81,6 @@ interface Seed {
   readonly exportedDirectly: boolean;
 }
 
-const STATEMENTS_WITHOUT_VERTEX: ReadonlySet<AST_NODE_TYPES> = new Set([
-  AST_NODE_TYPES.ImportDeclaration,
-  AST_NODE_TYPES.TSImportEqualsDeclaration,
-  AST_NODE_TYPES.ExportAllDeclaration,
-  AST_NODE_TYPES.TSNamespaceExportDeclaration,
-]);
-
-const DEFAULT_EXPORT_DECLARATIONS: ReadonlySet<AST_NODE_TYPES> = new Set([
-  AST_NODE_TYPES.FunctionDeclaration,
-  AST_NODE_TYPES.ClassDeclaration,
-  AST_NODE_TYPES.TSDeclareFunction,
-  AST_NODE_TYPES.TSInterfaceDeclaration,
-  AST_NODE_TYPES.TSEnumDeclaration,
-]);
-
 function declaredNodes(node: TSESTree.Node, exportedDirectly: boolean): readonly Seed[] {
   const nodes = node.type === AST_NODE_TYPES.VariableDeclaration ? node.declarations : [node];
   return nodes.map((declared) => ({ node: declared, exportedDirectly }));
@@ -105,7 +115,7 @@ function identifierName(node: TSESTree.Node): readonly string[] {
 function vertexOf(seed: Seed, index: number, context: VertexContext): Vertex {
   const names = moduleNames(seed.node, context.sourceCode);
   return {
-    ...shapeOf(seed.node, context.options.functionWrappers),
+    ...shapeOf(seed.node, context.options),
     index,
     node: seed.node,
     names,
@@ -129,18 +139,14 @@ function nameNodeOf(node: TSESTree.Node): TSESTree.Node {
   return "id" in node && node.id !== null ? node.id : node;
 }
 
-// `run`, `runSync`, `runPromise`, `runFork`, `runMain`: a statement naming one
-// of them may execute deferred code while the module loads.
-const EFFECT_RUNNER_NAME = /^run(?:[A-Z]|$)/u;
-
-function shapeOf(node: TSESTree.Node, wrappers: ReadonlySet<string>): Shape {
+function shapeOf(node: TSESTree.Node, options: GraphOptions): Shape {
   if (isErasedDeclaration(node)) {
     return shape("type");
   }
   if (node.type === AST_NODE_TYPES.FunctionDeclaration) {
     return { kind: "function", body: node, lazyBody: false };
   }
-  return node.type === AST_NODE_TYPES.VariableDeclarator ? declaratorShape(node, wrappers) : shape("value");
+  return node.type === AST_NODE_TYPES.VariableDeclarator ? declaratorShape(node, options) : shape("value");
 }
 
 type Shape = Pick<Vertex, "body" | "kind" | "lazyBody">;
@@ -157,16 +163,11 @@ function isErasedDeclaration(node: TSESTree.Node): boolean {
   return "declare" in declaration && declaration.declare;
 }
 
-const ERASED_DECLARATIONS: ReadonlySet<AST_NODE_TYPES> = new Set([
-  AST_NODE_TYPES.TSTypeAliasDeclaration,
-  AST_NODE_TYPES.TSInterfaceDeclaration,
-  AST_NODE_TYPES.TSDeclareFunction,
-]);
-
-function declaratorShape(declarator: TSESTree.VariableDeclarator, wrappers: ReadonlySet<string>): Shape {
-  const body = constFunction(declarator, wrappers);
+function declaratorShape(declarator: TSESTree.VariableDeclarator, options: GraphOptions): Shape {
+  const body = constFunction(declarator, options.functionWrappers);
   if (body === null) {
-    return shape("value");
+    // A program is built when the module loads and runs later, so nothing in it is a deferred body.
+    return shape(constProgram(declarator, options.programConstructors) === null ? "value" : "function");
   }
   // Only a generator handed to a wrapper is lazy: the wrapper returns before the body runs.
   const wrapped = body.parent.type === AST_NODE_TYPES.CallExpression;
@@ -190,6 +191,52 @@ export function constFunction(
   }
   const initializer = withoutTypeWrappers(declarator.init);
   return isFunctionExpression(initializer) ? initializer : wrappedFunction(initializer, wrappers);
+}
+
+/**
+ * Finds the program a `const` is bound to: a call to a program constructor
+ * that is handed a function or the result of another call, as in
+ * `Effect.gen(function* () {})` or `Layer.effect(Tag, load())`, with or
+ * without a `.pipe(...)` after it.
+ *
+ * @param declarator Declarator to inspect.
+ * @param constructors Dotted names of the program constructors, such as `Effect.gen`.
+ * @returns The initializer, or `null` when the declarator binds anything else.
+ */
+export function constProgram(
+  declarator: TSESTree.VariableDeclarator,
+  constructors: ReadonlySet<string>,
+): TSESTree.Expression | null {
+  if (declarator.parent.kind !== "const" || declarator.init === null) {
+    return null;
+  }
+  return isProgram(declarator.init, constructors) ? declarator.init : null;
+}
+
+function isProgram(expression: TSESTree.Node, constructors: ReadonlySet<string>): boolean {
+  const call = withoutTypeWrappers(expression);
+  if (call.type !== AST_NODE_TYPES.CallExpression) {
+    return false;
+  }
+  if (isPipeCall(call.callee)) {
+    return isProgram(call.callee.object, constructors);
+  }
+  return isWrapperCall(call, constructors) && call.arguments.some(buildsProgram);
+}
+
+function isPipeCall(callee: TSESTree.Node): callee is TSESTree.MemberExpressionNonComputedName {
+  return (
+    callee.type === AST_NODE_TYPES.MemberExpression &&
+    !callee.computed &&
+    callee.property.type === AST_NODE_TYPES.Identifier &&
+    callee.property.name === "pipe"
+  );
+}
+
+// A function to run later, or what a call returned. A name or a literal is data handed to the constructor.
+function buildsProgram(argument: TSESTree.Node): boolean {
+  const built = withoutTypeWrappers(argument);
+  return isFunctionExpression(built) || built.type === AST_NODE_TYPES.CallExpression;
 }
 
 // The function handed to `W(fn)` or `W(...)(fn)` as its first argument.

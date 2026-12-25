@@ -9,37 +9,12 @@ import { createRule } from "../utils/create-rule.js";
 import { isTestFile } from "../utils/is-test-file.js";
 import { PRINCIPLE_URL } from "../utils/principles.js";
 
+const TEST_FNS = new Set(["it", "test", "describe"]);
 const ALIASES: Record<string, "skip"> = {
   xit: "skip",
   xtest: "skip",
   xdescribe: "skip",
 };
-
-function extractModifier(node: TSESTree.Node): Modifier | null {
-  if (node.type !== AST_NODE_TYPES.MemberExpression) {
-    return null;
-  }
-  const prop = getStaticMemberPropertyName(node);
-  if (prop === null) {
-    return null;
-  }
-  if (prop === "each") {
-    return extractModifier(node.object);
-  }
-  return isModifier(prop) && memberObjectIsTestFn(node) ? prop : null;
-}
-
-type Modifier = "skip" | "only";
-
-function isModifier(value: string): value is Modifier {
-  return value === "skip" || value === "only";
-}
-
-function memberObjectIsTestFn(node: TSESTree.MemberExpression): boolean {
-  return node.object.type === AST_NODE_TYPES.Identifier && TEST_FNS.has(node.object.name);
-}
-
-const TEST_FNS = new Set(["it", "test", "describe"]);
 
 /**
  * Enforces the `no-test-skip-only` Agent Code Guard rule.
@@ -113,3 +88,27 @@ export const noTestSkipOnly = createRule<[{ readonly allow?: readonly Modifier[]
     };
   },
 });
+
+type Modifier = "skip" | "only";
+
+function extractModifier(node: TSESTree.Node): Modifier | null {
+  if (node.type !== AST_NODE_TYPES.MemberExpression) {
+    return null;
+  }
+  const prop = getStaticMemberPropertyName(node);
+  if (prop === null) {
+    return null;
+  }
+  if (prop === "each") {
+    return extractModifier(node.object);
+  }
+  return isModifier(prop) && memberObjectIsTestFn(node) ? prop : null;
+}
+
+function isModifier(value: string): value is Modifier {
+  return value === "skip" || value === "only";
+}
+
+function memberObjectIsTestFn(node: TSESTree.MemberExpression): boolean {
+  return node.object.type === AST_NODE_TYPES.Identifier && TEST_FNS.has(node.object.name);
+}

@@ -6,11 +6,18 @@ order without pretending that rearranging declarations is automatically safe.
 A top-level function is a `function` declaration or a `const` bound to a
 function: an arrow, a function expression, or a function wrapper call such as
 `Effect.fn(body)`, `Effect.fn("name")(body)` or `Effect.fnUntraced(body)`.
-`as`, `satisfies` and `!` around the initializer are ignored. A `let` or `var`
-binding, a destructured binding, and a `const` bound to any other call are
-values, which
-[`prefer-declaration-below-first-use`](prefer-declaration-below-first-use.md)
-orders.
+`as`, `satisfies` and `!` around the initializer are ignored. A `const` bound
+to a program is ordered like a function as well: a call to a program
+constructor that is handed a function or the result of another call, with or
+without a `.pipe(...)` after it, such as `Effect.gen(function* () {})`,
+`Effect.sync(() => ...)`, `Layer.effect(Tag, loadSettings())` or
+`Layer.unwrapEffect(Effect.gen(...))`. It holds code that runs later, so it
+sits below the function that reads it, and an exported one belongs to the
+exported band. A `let` or `var` binding, a destructured binding, and a `const`
+bound to any other call are values, which
+[`prefer-values-above-functions`](prefer-values-above-functions.md) keeps
+above the first function. A value is not a function, so the values at the top
+of a file start no band and no exported function has to precede them.
 
 It first reports independent story-band violations:
 
@@ -74,8 +81,8 @@ cycle.
 A `function` declaration is hoisted, so it can always move. A `const` function
 cannot move below a statement that evaluates it while the module loads. The
 rule reads those constraints from the same declaration graph as
-[`prefer-declaration-below-first-use`](prefer-declaration-below-first-use.md),
-and never reports an order that evaluation order forces:
+[`prefer-values-above-functions`](prefer-values-above-functions.md), and never
+reports an order that evaluation order forces:
 
 - A callee above its caller is not reported when a declaration at or above the
   caller, or above the last member of the caller's cycle, evaluates the callee
@@ -83,22 +90,27 @@ and never reports an order that evaluation order forces:
   `format` above a later `label` that also calls it, and
   `Effect.fn("run")(body, Effect.catchAll(recover))` keeps `recover` above
   `run`.
-- An internal `const` function that an exported declaration below it evaluates
-  at load does not start the internal band. `Layer.effect(Settings,
-  loadSettings())` needs `loadSettings` above the exported layer, so exported
-  functions may follow both. The function keeps its internal band for call
-  order.
+- An internal `const` function that an exported declaration or a value below
+  it evaluates at load, directly or through another declaration, does not
+  start the internal band. `Layer.effect(Settings, loadSettings())` needs
+  `loadSettings` above the layer, and `const DEFAULT_LABEL = format(" none ")`
+  needs `format` above the constant, so exported functions may follow them.
+  The same holds for a class and for a statement that declares nothing, such
+  as `register()`. The function keeps its internal band for call order. An
+  internal function has no fixed place of its own, so what it alone evaluates
+  at load is not held.
 
 A hoisted `function` declaration gets neither allowance, and neither does a
-function that sits below the export that names it.
+function that sits below the declaration that names it.
 
 ## Options
 
 ```ts
 {
-  functionWrappers?: string[];   // default ["Effect.fn", "Effect.fnUntraced"]
-  deferredCallbacks?: string[];  // default ["Effect.fn", "Effect.fnUntraced", "Effect.gen"]
-  lazyBodies?: boolean;          // default true
+  functionWrappers?: string[];    // default ["Effect.fn", "Effect.fnUntraced"]
+  deferredCallbacks?: string[];   // default ["Effect.fn", "Effect.fnUntraced", "Effect.gen"]
+  programConstructors?: string[]; // default: see prefer-values-above-functions
+  lazyBodies?: boolean;           // default true
 }
 ```
 
@@ -106,9 +118,13 @@ function that sits below the export that names it.
   the function a `const` is bound to. `W(body)` and `W(...)(body)` both match.
   The list replaces the default. Names are matched as written, so an aliased
   import such as `E.fn` needs its own entry.
+- `programConstructors` lists the dotted names of calls that build a program,
+  as described in
+  [`prefer-values-above-functions`](prefer-values-above-functions.md#options).
+  The list replaces the default.
 - `deferredCallbacks` and `lazyBodies` decide what is evaluated at load, with
   the meaning they have in
-  [`prefer-declaration-below-first-use`](prefer-declaration-below-first-use.md#options).
+  [`prefer-values-above-functions`](prefer-values-above-functions.md#options).
   Give both rules the same values.
 
 ## Valid
@@ -182,6 +198,36 @@ export function startupError() { // may follow loadSettings
 
 function readDirectory() {
   return Effect.succeed("/etc/settings");
+}
+```
+
+```ts
+import { Schema } from "effect";
+
+const DEFAULT_PORT = 80; // values lead the file and start no band
+const Settings = Schema.Struct({ port: Schema.Number });
+const decodeSettings = Schema.decodeUnknown(Settings);
+
+export function readSettings(input: unknown) {
+  return withDefaults(decodeSettings(input));
+}
+
+function withDefaults(settings: unknown) {
+  return { port: DEFAULT_PORT, settings };
+}
+```
+
+```ts
+function poppyAgent() {
+  return Effect.flatMap(certificate, serveWith);
+}
+
+const certificate = Effect.gen(function* () { // a program, below the function that reads it
+  return yield* makeDirectory();
+});
+
+function makeDirectory() {
+  return Effect.succeed("/tmp");
 }
 ```
 

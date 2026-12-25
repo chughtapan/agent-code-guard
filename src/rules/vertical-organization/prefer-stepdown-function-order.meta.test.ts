@@ -28,6 +28,7 @@ test("stepdown rule exposes its exact public metadata", async () => {
       properties: {
         functionWrappers: { type: "array", items: { type: "string", minLength: 1 }, uniqueItems: true },
         deferredCallbacks: { type: "array", items: { type: "string", minLength: 1 }, uniqueItems: true },
+        programConstructors: { type: "array", items: { type: "string", minLength: 1 }, uniqueItems: true },
         lazyBodies: { type: "boolean" },
       },
       additionalProperties: false,

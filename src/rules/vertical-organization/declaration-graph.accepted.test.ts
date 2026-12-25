@@ -1,15 +1,15 @@
 /**
- * @file Covers the layouts prefer-declaration-below-first-use accepts without
- * a load-order reason: exported declarations, declarations already below their
- * first user, and declarations it does not order.
+ * @file Covers the values the load-order probe leaves alone without a load
+ * need: exported values, values already below their first user, and
+ * references the declaration graph does not count as a use.
  */
 
-import { preferDeclarationBelowFirstUse as rule } from "./prefer-declaration-below-first-use.js";
+import { loadOrderProbe as rule } from "./test-support/load-order-probe.js";
 import { stepdownRuleTester } from "./test-support/stepdown.js";
 
 const ruleTester = stepdownRuleTester();
 
-ruleTester.run("prefer-declaration-below-first-use: accepted layouts", rule, {
+ruleTester.run("declaration graph: values the probe leaves alone", rule, {
   valid: [
     {
       name: "an exported constant, type and class above their users",
@@ -47,22 +47,6 @@ ruleTester.run("prefer-declaration-below-first-use: accepted layouts", rule, {
         export function first() { return LIMIT; }
         const LIMIT = 3;
         export function second() { return LIMIT + 1; }
-      `,
-    },
-    {
-      name: "a type used by a type that sits below its own user",
-      code: `
-        export function send(message: Message) { return message.sender.name; }
-        interface Message { readonly sender: Sender }
-        interface Sender { readonly name: string }
-      `,
-    },
-    {
-      name: "mutually recursive types",
-      code: `
-        type Tree = { readonly children: readonly Branch[] };
-        type Branch = { readonly tree: Tree };
-        export function depth(tree: Tree) { return tree.children.length; }
       `,
     },
     {
@@ -194,15 +178,6 @@ ruleTester.run("prefer-declaration-below-first-use: accepted layouts", rule, {
       `,
     },
     {
-      name: "a type beside the schema it shares its name with",
-      code: `
-        const Allowed = Schema.Struct({ id: Schema.String });
-        type Allowed = typeof Allowed.Type;
-        export type Outcome = Allowed | undefined;
-        export const Outcome = Schema.UndefinedOr(Allowed);
-      `,
-    },
-    {
       name: "a constant a decorated method reads, since a decorator may call the method",
       code: `
         const LIMIT = 3;
@@ -225,14 +200,6 @@ ruleTester.run("prefer-declaration-below-first-use: accepted layouts", rule, {
         namespace Limits { export function current() { return read(); } }
         export const current = Limits.current();
         function read() { return LIMIT; }
-      `,
-    },
-    {
-      name: "a computed value above a statement that runs for its effect",
-      code: `
-        const started = Date.now();
-        console.info("starting");
-        function report() { return Date.now() - started; }
       `,
     },
   ],

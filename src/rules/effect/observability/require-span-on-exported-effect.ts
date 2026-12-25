@@ -6,6 +6,34 @@ import { AST_NODE_TYPES, type TSESLint, type TSESTree } from "@typescript-eslint
 import { createRule } from "../../utils/create-rule.js";
 import { PRINCIPLE_URL } from "../../utils/principles.js";
 
+/**
+ * Enforces the `require-span-on-exported-effect` Agent Code Guard rule.
+ */
+export const requireSpanOnExportedEffect = createRule({
+  name: "require-span-on-exported-effect",
+  meta: {
+    type: "problem",
+    docs: {
+      description:
+        "Public Effect entrypoints must carry a span so the diagnostic chain survives across the boundary.",
+      url: PRINCIPLE_URL.ERRORS_ARE_TYPED,
+    },
+    messages: {
+      missingSpan:
+        'Exported Effect `{{name}}` defines an Effect.gen body without a span; add `Effect.withSpan("{{name}}")` so the trace shows up under its name.',
+      preferFn:
+        'Exported function `{{name}}` returns one Effect and sets its span by hand; define it as `Effect.fn("{{spanName}}")(function* (...) { ... }, ...steps)`, which names the span and records the call site. A step that needs the arguments receives them after the effect.',
+    },
+    schema: [],
+    fixable: "code",
+    hasSuggestions: false,
+  },
+  defaultOptions: [],
+  create(context) {
+    return spanListeners(context, { pending: null });
+  },
+});
+
 function spanListeners(context: Context, scan: ExportScan): TSESLint.RuleListener {
   return {
     ExportNamedDeclaration(node) {
@@ -278,31 +306,3 @@ function memberNamed(node: TSESTree.Node, property: string): TSESTree.MemberExpr
     ? node
     : null;
 }
-
-/**
- * Enforces the `require-span-on-exported-effect` Agent Code Guard rule.
- */
-export const requireSpanOnExportedEffect = createRule({
-  name: "require-span-on-exported-effect",
-  meta: {
-    type: "problem",
-    docs: {
-      description:
-        "Public Effect entrypoints must carry a span so the diagnostic chain survives across the boundary.",
-      url: PRINCIPLE_URL.ERRORS_ARE_TYPED,
-    },
-    messages: {
-      missingSpan:
-        'Exported Effect `{{name}}` defines an Effect.gen body without a span; add `Effect.withSpan("{{name}}")` so the trace shows up under its name.',
-      preferFn:
-        'Exported function `{{name}}` returns one Effect and sets its span by hand; define it as `Effect.fn("{{spanName}}")(function* (...) { ... }, ...steps)`, which names the span and records the call site. A step that needs the arguments receives them after the effect.',
-    },
-    schema: [],
-    fixable: "code",
-    hasSuggestions: false,
-  },
-  defaultOptions: [],
-  create(context) {
-    return spanListeners(context, { pending: null });
-  },
-});

@@ -6,6 +6,62 @@ import { AST_NODE_TYPES, type TSESTree } from "@typescript-eslint/utils";
 import { createRule } from "../../utils/create-rule.js";
 import { PRINCIPLE_URL } from "../../utils/principles.js";
 
+const SCHEMA_DECODE_METHODS = new Set([
+  "decodeUnknownSync",
+  "decodeSync",
+  "decodeUnknown",
+  "decode",
+  "decodeUnknownEither",
+  "decodeEither",
+]);
+
+const EFFECT_TRY_METHODS = new Set(["try", "tryPromise"]);
+
+/**
+ * Enforces the `parse-into-schema-requires-effect` Agent Code Guard rule.
+ */
+export const parseIntoSchemaRequiresEffect = createRule({
+  name: "parse-into-schema-requires-effect",
+  meta: {
+    type: "problem",
+    docs: {
+      description:
+        "`Schema.decodeUnknownSync` throws on failure; effectful boundaries must use the Effect-returning decoder so failure stays in the typed channel.",
+      url: PRINCIPLE_URL.VALIDATE_AT_BOUNDARY,
+    },
+    messages: {
+      parseNeedsEffectTry:
+        "Schema.{{decoder}} fed JSON.parse(...) without Effect.try; JSON.parse's SyntaxError escapes the Effect channel. Wrap JSON.parse in Effect.try first.",
+    },
+    schema: [],
+    fixable: undefined,
+    hasSuggestions: false,
+  },
+  defaultOptions: [],
+  create(context) {
+    return {
+      CallExpression(node) {
+        const decoder = isSchemaDecodeCall(node);
+        if (decoder === null) {
+          return;
+        }
+        const apply = applyCallOnJsonParse(node);
+        if (apply === null) {
+          return;
+        }
+        if (isInsideEffectTryThunk(apply)) {
+          return;
+        }
+        context.report({
+          node: apply,
+          messageId: "parseNeedsEffectTry",
+          data: { decoder },
+        });
+      },
+    };
+  },
+});
+
 function isSchemaDecodeCall(node: TSESTree.CallExpression): string | null {
   if (node.callee.type !== AST_NODE_TYPES.MemberExpression) {
     return null;
@@ -28,15 +84,6 @@ function isSchemaDecodeCall(node: TSESTree.CallExpression): string | null {
   }
   return callee.property.name;
 }
-
-const SCHEMA_DECODE_METHODS = new Set([
-  "decodeUnknownSync",
-  "decodeSync",
-  "decodeUnknown",
-  "decode",
-  "decodeUnknownEither",
-  "decodeEither",
-]);
 
 function applyCallOnJsonParse(decodeCall: TSESTree.CallExpression): TSESTree.CallExpression | null {
   const parent = decodeCall.parent;
@@ -136,50 +183,3 @@ function isEffectTryCall(call: TSESTree.CallExpression): boolean {
   }
   return EFFECT_TRY_METHODS.has(callee.property.name);
 }
-
-const EFFECT_TRY_METHODS = new Set(["try", "tryPromise"]);
-
-/**
- * Enforces the `parse-into-schema-requires-effect` Agent Code Guard rule.
- */
-export const parseIntoSchemaRequiresEffect = createRule({
-  name: "parse-into-schema-requires-effect",
-  meta: {
-    type: "problem",
-    docs: {
-      description:
-        "`Schema.decodeUnknownSync` throws on failure; effectful boundaries must use the Effect-returning decoder so failure stays in the typed channel.",
-      url: PRINCIPLE_URL.VALIDATE_AT_BOUNDARY,
-    },
-    messages: {
-      parseNeedsEffectTry:
-        "Schema.{{decoder}} fed JSON.parse(...) without Effect.try; JSON.parse's SyntaxError escapes the Effect channel. Wrap JSON.parse in Effect.try first.",
-    },
-    schema: [],
-    fixable: undefined,
-    hasSuggestions: false,
-  },
-  defaultOptions: [],
-  create(context) {
-    return {
-      CallExpression(node) {
-        const decoder = isSchemaDecodeCall(node);
-        if (decoder === null) {
-          return;
-        }
-        const apply = applyCallOnJsonParse(node);
-        if (apply === null) {
-          return;
-        }
-        if (isInsideEffectTryThunk(apply)) {
-          return;
-        }
-        context.report({
-          node: apply,
-          messageId: "parseNeedsEffectTry",
-          data: { decoder },
-        });
-      },
-    };
-  },
-});

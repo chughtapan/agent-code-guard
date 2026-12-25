@@ -7,53 +7,8 @@ import { AST_NODE_TYPES, type TSESLint, type TSESTree } from "@typescript-eslint
 import { createRule } from "../utils/create-rule.js";
 import { PRINCIPLE_URL } from "../utils/principles.js";
 
-function isConstAssertion(node: TSESTree.TSAsExpression): boolean {
-  const annotation = node.typeAnnotation;
-  return (
-    annotation.type === AST_NODE_TYPES.TSTypeReference &&
-    annotation.typeName.type === AST_NODE_TYPES.Identifier &&
-    annotation.typeName.name === "const"
-  );
-}
-
-function hasRationale(sourceCode: Readonly<TSESLint.SourceCode>, node: TSESTree.Node): boolean {
-  const comment = closestCommentBefore(sourceCode, node);
-  if (comment === undefined) {
-    return false;
-  }
-  if (!hasOnlyNearbyTransparentParentheses(sourceCode, comment, node)) {
-    return false;
-  }
-  const explanation = comment.value.trim();
-  return explanation.length >= 10 && RATIONALE_PATTERN.test(explanation);
-}
-
 const RATIONALE_PATTERN =
   /\b(because|generated|guarantee[ds]?|invariant|known|reason|safe|validated)\b/i;
-
-function closestCommentBefore(
-  sourceCode: Readonly<TSESLint.SourceCode>,
-  node: TSESTree.Node,
-): TSESTree.Comment | undefined {
-  const comments = sourceCode.getAllComments();
-  for (let index = comments.length - 1; index >= 0; index -= 1) {
-    const comment = comments[index];
-    if (comment !== undefined && comment.range[1] <= node.range[0]) {
-      return comment;
-    }
-  }
-  return undefined;
-}
-
-function hasOnlyNearbyTransparentParentheses(
-  sourceCode: Readonly<TSESLint.SourceCode>,
-  comment: TSESTree.Comment,
-  node: TSESTree.Node,
-): boolean {
-  const gap = sourceCode.text.slice(comment.range[1], node.range[0]);
-  const hasBlankLine = /\n[ \t]*\n/u.test(gap);
-  return /^[\s(]*$/u.test(gap) && !hasBlankLine;
-}
 
 /**
  * Requires a nearby explanation for type and non-null assertions.
@@ -98,3 +53,48 @@ export const requireAssertionRationale = createRule({
     };
   },
 });
+
+function isConstAssertion(node: TSESTree.TSAsExpression): boolean {
+  const annotation = node.typeAnnotation;
+  return (
+    annotation.type === AST_NODE_TYPES.TSTypeReference &&
+    annotation.typeName.type === AST_NODE_TYPES.Identifier &&
+    annotation.typeName.name === "const"
+  );
+}
+
+function hasRationale(sourceCode: Readonly<TSESLint.SourceCode>, node: TSESTree.Node): boolean {
+  const comment = closestCommentBefore(sourceCode, node);
+  if (comment === undefined) {
+    return false;
+  }
+  if (!hasOnlyNearbyTransparentParentheses(sourceCode, comment, node)) {
+    return false;
+  }
+  const explanation = comment.value.trim();
+  return explanation.length >= 10 && RATIONALE_PATTERN.test(explanation);
+}
+
+function closestCommentBefore(
+  sourceCode: Readonly<TSESLint.SourceCode>,
+  node: TSESTree.Node,
+): TSESTree.Comment | undefined {
+  const comments = sourceCode.getAllComments();
+  for (let index = comments.length - 1; index >= 0; index -= 1) {
+    const comment = comments[index];
+    if (comment !== undefined && comment.range[1] <= node.range[0]) {
+      return comment;
+    }
+  }
+  return undefined;
+}
+
+function hasOnlyNearbyTransparentParentheses(
+  sourceCode: Readonly<TSESLint.SourceCode>,
+  comment: TSESTree.Comment,
+  node: TSESTree.Node,
+): boolean {
+  const gap = sourceCode.text.slice(comment.range[1], node.range[0]);
+  const hasBlankLine = /\n[ \t]*\n/u.test(gap);
+  return /^[\s(]*$/u.test(gap) && !hasBlankLine;
+}

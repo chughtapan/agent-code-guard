@@ -1,14 +1,14 @@
 /**
- * @file Covers the declarations prefer-declaration-below-first-use leaves
- * above their user because module evaluation order needs them there.
+ * @file Covers the values the declaration graph holds above their first user
+ * because something at or above that user evaluates them while the module loads.
  */
 
-import { preferDeclarationBelowFirstUse as rule } from "./prefer-declaration-below-first-use.js";
+import { loadOrderProbe as rule } from "./test-support/load-order-probe.js";
 import { stepdownRuleTester } from "./test-support/stepdown.js";
 
 const ruleTester = stepdownRuleTester();
 
-ruleTester.run("prefer-declaration-below-first-use: forced load order", rule, {
+ruleTester.run("declaration graph: load needs", rule, {
   valid: [
     {
       name: "a schema composed from an earlier schema, both above their first function",

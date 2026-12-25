@@ -7,6 +7,14 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = path.resolve(HERE, "..");
+const FIXTURES_ROOT = path.join(HERE, "fixtures");
+const BASELINE_PATH = path.join(HERE, "baselines/baseline.json");
+const TSX_BIN = path.join(REPO_ROOT, "node_modules/.bin/tsx");
+// eslint-disable-next-line agent-code-guard/no-process-env-at-runtime -- Boundary read: lint-one subprocesses must inherit this process's environment, and there is no config layer between a CLI benchmark and spawnSync.
+const PARENT_ENV = process.env;
+
 function main(): void {
   const opts = parseOptions(process.argv.slice(2));
   const targets = collectTargets(opts.only);
@@ -38,10 +46,6 @@ function main(): void {
     writeBaseline(results);
   }
 }
-
-const HERE = path.dirname(fileURLToPath(import.meta.url));
-
-const REPO_ROOT = path.resolve(HERE, "..");
 
 interface TargetResult {
   readonly target: string;
@@ -111,8 +115,6 @@ function collectTargets(only: string | null): Target[] {
   return only === null ? all : all.filter((t) => t.name === only);
 }
 
-const FIXTURES_ROOT = path.join(HERE, "fixtures");
-
 interface Target {
   readonly name: string;
   readonly cwd: string;
@@ -178,10 +180,6 @@ function runOnce(target: Target, repeats: number): SubprocessResult {
   return toSubprocessResult(parsed);
 }
 
-const TSX_BIN = path.join(REPO_ROOT, "node_modules/.bin/tsx");
-// eslint-disable-next-line agent-code-guard/no-process-env-at-runtime -- Boundary read: lint-one subprocesses must inherit this process's environment, and there is no config layer between a CLI benchmark and spawnSync.
-const PARENT_ENV = process.env;
-
 interface SubprocessResult {
   readonly coldMs: number;
   readonly warmMs: readonly number[];
@@ -246,8 +244,6 @@ function loadBaseline(): readonly TargetResult[] | null {
   }
   return rows.map(toTargetResult);
 }
-
-const BASELINE_PATH = path.join(HERE, "baselines/baseline.json");
 
 function writeBaseline(results: readonly TargetResult[]): void {
   fs.mkdirSync(path.dirname(BASELINE_PATH), { recursive: true });

@@ -6,47 +6,7 @@ import { AST_NODE_TYPES, type TSESTree } from "@typescript-eslint/utils";
 import { createRule } from "../../utils/create-rule.js";
 import { PRINCIPLE_URL } from "../../utils/principles.js";
 
-function isScopeFinalizerCall(node: TSESTree.CallExpression): boolean {
-  if (node.callee.type !== AST_NODE_TYPES.MemberExpression) {
-    return false;
-  }
-  const callee = node.callee;
-  if (callee.computed) {
-    return false;
-  }
-  if (callee.object.type !== AST_NODE_TYPES.Identifier) {
-    return false;
-  }
-  if (callee.object.name !== "Scope") {
-    return false;
-  }
-  if (callee.property.type !== AST_NODE_TYPES.Identifier) {
-    return false;
-  }
-  return callee.property.name === "addFinalizer";
-}
-
-function mentionsScopeFrame(node: TSESTree.Node): boolean {
-  if (node.type === AST_NODE_TYPES.MemberExpression) {
-    return isScopeFrameMember(node);
-  }
-  if (node.type === AST_NODE_TYPES.Identifier) {
-    return SCOPE_FRAME_NAMES.has(node.name);
-  }
-  return false;
-}
-
 const SCOPE_FRAME_NAMES = new Set(["scoped", "scopedDiscard"]);
-
-function isScopeFrameMember(node: TSESTree.MemberExpression): boolean {
-  if (node.computed) {
-    return false;
-  }
-  if (node.property.type !== AST_NODE_TYPES.Identifier) {
-    return false;
-  }
-  return SCOPE_FRAME_NAMES.has(node.property.name);
-}
 
 /**
  * Enforces the `finalizer-requires-scope` Agent Code Guard rule.
@@ -99,3 +59,43 @@ export const finalizerRequiresScope = createRule({
     };
   },
 });
+
+function isScopeFinalizerCall(node: TSESTree.CallExpression): boolean {
+  if (node.callee.type !== AST_NODE_TYPES.MemberExpression) {
+    return false;
+  }
+  const callee = node.callee;
+  if (callee.computed) {
+    return false;
+  }
+  if (callee.object.type !== AST_NODE_TYPES.Identifier) {
+    return false;
+  }
+  if (callee.object.name !== "Scope") {
+    return false;
+  }
+  if (callee.property.type !== AST_NODE_TYPES.Identifier) {
+    return false;
+  }
+  return callee.property.name === "addFinalizer";
+}
+
+function mentionsScopeFrame(node: TSESTree.Node): boolean {
+  if (node.type === AST_NODE_TYPES.MemberExpression) {
+    return isScopeFrameMember(node);
+  }
+  if (node.type === AST_NODE_TYPES.Identifier) {
+    return SCOPE_FRAME_NAMES.has(node.name);
+  }
+  return false;
+}
+
+function isScopeFrameMember(node: TSESTree.MemberExpression): boolean {
+  if (node.computed) {
+    return false;
+  }
+  if (node.property.type !== AST_NODE_TYPES.Identifier) {
+    return false;
+  }
+  return SCOPE_FRAME_NAMES.has(node.property.name);
+}

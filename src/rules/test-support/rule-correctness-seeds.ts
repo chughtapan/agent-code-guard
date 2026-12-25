@@ -58,7 +58,7 @@ export const SEEDS: readonly RuleSeed[] = [
   },
   {
     ruleId: "agent-code-guard/no-promise-all-in-effect",
-    seed: 'import { Effect } from "effect";\nexport const run = () => Promise.all(tasks);\nconst tasks = [Effect.succeed(1)];',
+    seed: 'import { Effect } from "effect";\nconst tasks = [Effect.succeed(1)];\nexport const run = () => Promise.all(tasks);',
     coFire: [],
   },
   {

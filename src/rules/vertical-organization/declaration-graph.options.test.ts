@@ -1,22 +1,14 @@
 /**
- * @file Covers the effect of each prefer-declaration-below-first-use option.
+ * @file Covers the effect of each declaration-graph option on what is evaluated at load.
  */
 
-import { preferDeclarationBelowFirstUse as rule } from "./prefer-declaration-below-first-use.js";
+import { loadOrderProbe as rule } from "./test-support/load-order-probe.js";
 import { stepdownRuleTester } from "./test-support/stepdown.js";
 
 const ruleTester = stepdownRuleTester();
 
-ruleTester.run("prefer-declaration-below-first-use: options", rule, {
+ruleTester.run("declaration graph: options", rule, {
   valid: [
-    {
-      name: "exported declarations are exempt by default",
-      code: `
-        export const LIMIT = 3;
-        export function limit() { return LIMIT; }
-      `,
-      options: [{ exported: "exempt" }],
-    },
     {
       name: "a const bound to a default wrapper is a function",
       code: `
@@ -35,18 +27,6 @@ ruleTester.run("prefer-declaration-below-first-use: options", rule, {
     },
   ],
   invalid: [
-    {
-      name: "exported check reports exported declarations too",
-      code: `
-        export const LIMIT = 3;
-        export interface Options { readonly limit: number }
-        const INTERNAL = 1;
-        export function limit(options: Options) { return options.limit + LIMIT + INTERNAL; }
-        export { INTERNAL };
-      `,
-      options: [{ exported: "check" }],
-      errors: [above("LIMIT", "limit"), above("Options", "limit"), above("INTERNAL", "limit")],
-    },
     {
       name: "functionWrappers names a wrapper whose first argument is the function",
       code: `
@@ -110,5 +90,5 @@ ruleTester.run("prefer-declaration-below-first-use: options", rule, {
 });
 
 function above(name: string, user: string) {
-  return { messageId: "declarationAboveFirstUse" as const, data: { name, user } };
+  return { messageId: "freeAboveFirstUse" as const, data: { name, user } };
 }

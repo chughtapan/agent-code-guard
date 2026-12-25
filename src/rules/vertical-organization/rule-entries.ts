@@ -19,8 +19,9 @@ const alphabeticalCommentPartitionOptions = {
 export const verticalOrganizationRuleEntries: Record<string, RuleEntry> = {
   "@typescript-eslint/adjacent-overload-signatures": "error",
   "agent-code-guard/no-vacuous-jsdoc": "error",
-  "agent-code-guard/prefer-declaration-below-first-use": "error",
   "agent-code-guard/prefer-stepdown-function-order": "error",
+  "agent-code-guard/prefer-type-below-first-use": "error",
+  "agent-code-guard/prefer-values-above-functions": "error",
   "agent-code-guard/require-stable-file-shell": "error",
   "import-x/first": "error",
   "jsdoc/require-file-overview": "error",

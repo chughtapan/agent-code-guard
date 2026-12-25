@@ -7,29 +7,8 @@ import { createRule } from "../../utils/create-rule.js";
 import { PRINCIPLE_URL } from "../../utils/principles.js";
 
 const EQUALITY_OPERATORS = new Set(["==", "===", "!=", "!=="]);
-const EITHER_GUARDS = new Set(["isLeft", "isRight"]);
-
-function resolveEitherTagLiteral(node: TSESTree.Node | null): boolean {
-  return (
-    node?.type === AST_NODE_TYPES.Literal &&
-    typeof node.value === "string" &&
-    EITHER_TAGS.has(node.value)
-  );
-}
-
 const EITHER_TAGS = new Set(["Left", "Right"]);
-
-function isTagAccess(node: TSESTree.Node): boolean {
-  if (node.type === AST_NODE_TYPES.ChainExpression) {
-    return isTagAccess(node.expression);
-  }
-  return (
-    node.type === AST_NODE_TYPES.MemberExpression &&
-    !node.computed &&
-    node.property.type === AST_NODE_TYPES.Identifier &&
-    node.property.name === "_tag"
-  );
-}
+const EITHER_GUARDS = new Set(["isLeft", "isRight"]);
 
 /**
  * Enforces the `either-discriminant` Agent Code Guard rule.
@@ -100,3 +79,23 @@ export const eitherDiscriminant = createRule({
     };
   },
 });
+
+function resolveEitherTagLiteral(node: TSESTree.Node | null): boolean {
+  return (
+    node?.type === AST_NODE_TYPES.Literal &&
+    typeof node.value === "string" &&
+    EITHER_TAGS.has(node.value)
+  );
+}
+
+function isTagAccess(node: TSESTree.Node): boolean {
+  if (node.type === AST_NODE_TYPES.ChainExpression) {
+    return isTagAccess(node.expression);
+  }
+  return (
+    node.type === AST_NODE_TYPES.MemberExpression &&
+    !node.computed &&
+    node.property.type === AST_NODE_TYPES.Identifier &&
+    node.property.name === "_tag"
+  );
+}

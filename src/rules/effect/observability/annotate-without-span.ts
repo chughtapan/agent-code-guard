@@ -6,41 +6,6 @@ import { AST_NODE_TYPES, type TSESTree } from "@typescript-eslint/utils";
 import { createRule } from "../../utils/create-rule.js";
 import { PRINCIPLE_URL } from "../../utils/principles.js";
 
-function isMemberCallToEffectMethod(node: TSESTree.CallExpression, method: string): boolean {
-  if (node.callee.type !== AST_NODE_TYPES.MemberExpression) {
-    return false;
-  }
-  const callee = node.callee;
-  if (callee.computed) {
-    return false;
-  }
-  if (callee.object.type !== AST_NODE_TYPES.Identifier) {
-    return false;
-  }
-  if (callee.object.name !== "Effect") {
-    return false;
-  }
-  if (callee.property.type !== AST_NODE_TYPES.Identifier) {
-    return false;
-  }
-  return callee.property.name === method;
-}
-
-function mentionsWithSpan(node: TSESTree.Node): boolean {
-  if (node.type === AST_NODE_TYPES.Identifier && node.name === "withSpan") {
-    return true;
-  }
-  if (
-    node.type === AST_NODE_TYPES.MemberExpression &&
-    !node.computed &&
-    node.property.type === AST_NODE_TYPES.Identifier &&
-    node.property.name === "withSpan"
-  ) {
-    return true;
-  }
-  return false;
-}
-
 /**
  * Enforces the `annotate-without-span` Agent Code Guard rule.
  */
@@ -92,3 +57,38 @@ export const annotateWithoutSpan = createRule({
     };
   },
 });
+
+function isMemberCallToEffectMethod(node: TSESTree.CallExpression, method: string): boolean {
+  if (node.callee.type !== AST_NODE_TYPES.MemberExpression) {
+    return false;
+  }
+  const callee = node.callee;
+  if (callee.computed) {
+    return false;
+  }
+  if (callee.object.type !== AST_NODE_TYPES.Identifier) {
+    return false;
+  }
+  if (callee.object.name !== "Effect") {
+    return false;
+  }
+  if (callee.property.type !== AST_NODE_TYPES.Identifier) {
+    return false;
+  }
+  return callee.property.name === method;
+}
+
+function mentionsWithSpan(node: TSESTree.Node): boolean {
+  if (node.type === AST_NODE_TYPES.Identifier && node.name === "withSpan") {
+    return true;
+  }
+  if (
+    node.type === AST_NODE_TYPES.MemberExpression &&
+    !node.computed &&
+    node.property.type === AST_NODE_TYPES.Identifier &&
+    node.property.name === "withSpan"
+  ) {
+    return true;
+  }
+  return false;
+}

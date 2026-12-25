@@ -36,6 +36,23 @@ interface ParsedJsdocTag {
   readonly description?: DescriptionSpan;
 }
 
+const TOKEN_FIELDS = [
+  "start",
+  "delimiter",
+  "postDelimiter",
+  "tag",
+  "postTag",
+  "type",
+  "postType",
+  "name",
+  "postName",
+  "description",
+  "end",
+  "lineEnd",
+] as const;
+
+const NAMED_TAGS = new Set(["param", "arg", "argument", "property", "prop"]);
+
 /**
  * Parses every JSDoc block comment in a source file.
  * @param sourceCode Source text and locations for the current file.
@@ -112,21 +129,6 @@ function mapLines(source: string, token: TSESLint.AST.Token, block: Block): read
   });
 }
 
-const TOKEN_FIELDS = [
-  "start",
-  "delimiter",
-  "postDelimiter",
-  "tag",
-  "postTag",
-  "type",
-  "postType",
-  "name",
-  "postName",
-  "description",
-  "end",
-  "lineEnd",
-] as const;
-
 /** Associates a parser line with source ranges for its physical token fields. */
 interface MappedLine {
   readonly line: Line;
@@ -189,8 +191,6 @@ function tagDescription(
       ];
   return spanFromPieces(sourceCode, "tag", spec.tag, NAMED_TAGS.has(spec.tag) ? spec.name : undefined, pieces);
 }
-
-const NAMED_TAGS = new Set(["param", "arg", "argument", "property", "prop"]);
 
 // eslint-disable-next-line max-params -- A span is defined by these five distinct parser dimensions.
 function spanFromPieces(

@@ -6,38 +6,7 @@ import { AST_NODE_TYPES, type TSESTree } from "@typescript-eslint/utils";
 import { createRule } from "../../utils/create-rule.js";
 import { PRINCIPLE_URL } from "../../utils/principles.js";
 
-function isCliFile(filename: string): boolean {
-  return CLI_FILE_PATTERNS.some((p) => p.test(filename));
-}
-
 const CLI_FILE_PATTERNS = [/(^|[\\/])cli[\\/]/, /(^|[\\/])bin[\\/]/, /(^|[\\/])cli\.[cm]?[jt]sx?$/];
-
-function importsEffect(source: string): boolean {
-  return source === "effect" || source.startsWith("@effect/");
-}
-
-function consoleMethodFromCall(node: TSESTree.CallExpression): string | null {
-  if (node.callee.type !== AST_NODE_TYPES.MemberExpression) {
-    return null;
-  }
-  const callee = node.callee;
-  if (callee.computed) {
-    return null;
-  }
-  if (callee.object.type !== AST_NODE_TYPES.Identifier) {
-    return null;
-  }
-  if (callee.object.name !== "console") {
-    return null;
-  }
-  if (callee.property.type !== AST_NODE_TYPES.Identifier) {
-    return null;
-  }
-  if (!CONSOLE_METHODS.has(callee.property.name)) {
-    return null;
-  }
-  return callee.property.name;
-}
 
 const CONSOLE_METHODS = new Set(["log", "error", "warn", "info", "debug", "trace"]);
 
@@ -96,3 +65,34 @@ export const noConsoleInEffect = createRule({
     };
   },
 });
+
+function isCliFile(filename: string): boolean {
+  return CLI_FILE_PATTERNS.some((p) => p.test(filename));
+}
+
+function importsEffect(source: string): boolean {
+  return source === "effect" || source.startsWith("@effect/");
+}
+
+function consoleMethodFromCall(node: TSESTree.CallExpression): string | null {
+  if (node.callee.type !== AST_NODE_TYPES.MemberExpression) {
+    return null;
+  }
+  const callee = node.callee;
+  if (callee.computed) {
+    return null;
+  }
+  if (callee.object.type !== AST_NODE_TYPES.Identifier) {
+    return null;
+  }
+  if (callee.object.name !== "console") {
+    return null;
+  }
+  if (callee.property.type !== AST_NODE_TYPES.Identifier) {
+    return null;
+  }
+  if (!CONSOLE_METHODS.has(callee.property.name)) {
+    return null;
+  }
+  return callee.property.name;
+}

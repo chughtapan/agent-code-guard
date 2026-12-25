@@ -8,31 +8,11 @@ import { getParent, getStaticStringKey } from "../utils/ast-refinement/index.js"
 import { createRule } from "../utils/create-rule.js";
 import { PRINCIPLE_URL } from "../utils/principles.js";
 
-function isConfigFile(filename: string): boolean {
-  return CONFIG_FILE_PATTERN.test(filename);
-}
-
 // Matches `jest.config.ts`, `vitest.config.unit.ts`, `jest.config.integration.cjs`,
 // plus `package.json`. Users can lint package.json if they wire a JSON parser
 // (e.g. `jsonc-eslint-parser`); the default JS parser will skip it silently.
 const CONFIG_FILE_PATTERN =
   /(?:^|[\\/])(?:(?:jest|vitest|vite)\.config(?:\.[a-z0-9-]+)?\.(?:js|ts|mjs|cjs|mts|cts)|package\.json)$/i;
-
-function parentCoverageKey(node: TSESTree.Property): boolean {
-  const obj = getParent(node);
-  if (obj === null || obj.type !== "ObjectExpression") {
-    return false;
-  }
-  const prop = getParent(obj);
-  if (prop === null || prop.type !== "Property" || prop.computed) {
-    return false;
-  }
-  return keyName(prop.key) === "coverage";
-}
-
-function keyName(key: TSESTree.Expression | TSESTree.PrivateIdentifier): string | null {
-  return getStaticStringKey(key, false);
-}
 
 /**
  * Enforces the `no-coverage-threshold-gate` Agent Code Guard rule.
@@ -78,3 +58,23 @@ export const noCoverageThresholdGate = createRule({
     };
   },
 });
+
+function isConfigFile(filename: string): boolean {
+  return CONFIG_FILE_PATTERN.test(filename);
+}
+
+function parentCoverageKey(node: TSESTree.Property): boolean {
+  const obj = getParent(node);
+  if (obj === null || obj.type !== "ObjectExpression") {
+    return false;
+  }
+  const prop = getParent(obj);
+  if (prop === null || prop.type !== "Property" || prop.computed) {
+    return false;
+  }
+  return keyName(prop.key) === "coverage";
+}
+
+function keyName(key: TSESTree.Expression | TSESTree.PrivateIdentifier): string | null {
+  return getStaticStringKey(key, false);
+}

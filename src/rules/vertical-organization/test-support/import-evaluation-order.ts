@@ -15,6 +15,39 @@ import process from "node:process";
 import { requireStableFileShell } from "../require-stable-file-shell.js";
 import { verticalOrganizationRuleEntries } from "../rule-entries.js";
 
+const RECORDER_MODULE = [
+  "/**",
+  " * @file Collects the ordered evaluation and observation trace of one generated module graph.",
+  " */",
+  "",
+  "export const evaluationLog = [];",
+  "",
+  "export function record(entry) {",
+  "  evaluationLog.push(entry);",
+  "}",
+  "",
+].join("\n");
+
+const MAIN_MODULE = [
+  "/**",
+  " * @file Prints the ordered trace one generated module graph produced under Node.",
+  " */",
+  "",
+  'import process from "node:process";',
+  'import { consumerResult } from "./consumer.mjs";',
+  'import { evaluationLog } from "./recorder.mjs";',
+  "",
+  'process.stdout.write([...evaluationLog, `result ${consumerResult}`].join("\\n"));',
+  "",
+].join("\n");
+
+const SHARED_MODULES: Readonly<Record<string, string>> = {
+  "main.mjs": MAIN_MODULE,
+  "recorder.mjs": RECORDER_MODULE,
+};
+
+const LINT_OPTIONS = { filename: "consumer.ts" };
+
 /**
  * Writes one generated module graph to a scratch directory and evaluates it in a
  * real Node process.
@@ -44,8 +77,6 @@ export function sortLikeMigration(source: string): string {
   }
   return result.output;
 }
-
-const LINT_OPTIONS = { filename: "consumer.ts" };
 
 /**
  * Runs the stable-shell guard that gates the migration's sorting phase.
@@ -87,37 +118,6 @@ function traceOf(root: string, modules: Readonly<Record<string, string>>): reado
   }
   return result.stdout.split("\n");
 }
-
-const RECORDER_MODULE = [
-  "/**",
-  " * @file Collects the ordered evaluation and observation trace of one generated module graph.",
-  " */",
-  "",
-  "export const evaluationLog = [];",
-  "",
-  "export function record(entry) {",
-  "  evaluationLog.push(entry);",
-  "}",
-  "",
-].join("\n");
-
-const MAIN_MODULE = [
-  "/**",
-  " * @file Prints the ordered trace one generated module graph produced under Node.",
-  " */",
-  "",
-  'import process from "node:process";',
-  'import { consumerResult } from "./consumer.mjs";',
-  'import { evaluationLog } from "./recorder.mjs";',
-  "",
-  'process.stdout.write([...evaluationLog, `result ${consumerResult}`].join("\\n"));',
-  "",
-].join("\n");
-
-const SHARED_MODULES: Readonly<Record<string, string>> = {
-  "main.mjs": MAIN_MODULE,
-  "recorder.mjs": RECORDER_MODULE,
-};
 
 function sortConfig(): TSESLint.FlatConfig.Config {
   return {

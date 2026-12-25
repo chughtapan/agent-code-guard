@@ -8,6 +8,10 @@ import type { ParsedJsdocBlock } from "./jsdoc-fragments.js";
 import { graphOptions } from "./declaration-options.js";
 import { collectVertices } from "./declaration-vertices.js";
 
+// The first name of the link target, so `{@link Service.run}` names `Service`.
+// A link may continue on the next comment line, behind that line's `*`.
+const INLINE_LINK = /\{@link(?:code|plain)?[\s*]+([A-Za-z_$][\w$]*)/gu;
+
 /**
  * Tests whether a file that exports a named local declaration has an overview
  * with no inline `{@link Name}`, `{@linkcode Name}` or `{@linkplain Name}` to
@@ -40,7 +44,3 @@ function exportedDeclarationNames(
   const { vertices } = collectVertices(program, sourceCode, graphOptions());
   return new Set(vertices.flatMap((vertex) => vertex.exported ? vertex.names : []));
 }
-
-// The first name of the link target, so `{@link Service.run}` names `Service`.
-// A link may continue on the next comment line, behind that line's `*`.
-const INLINE_LINK = /\{@link(?:code|plain)?[\s*]+([A-Za-z_$][\w$]*)/gu;

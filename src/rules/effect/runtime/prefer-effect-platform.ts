@@ -7,6 +7,81 @@ import { createRule } from "../../utils/create-rule.js";
 import { PRINCIPLE_URL } from "../../utils/principles.js";
 import { PURE_EFFECT_NAMESPACES } from "../effect-namespaces.js";
 
+const FS_MODULES = new Set(["fs", "node:fs", "fs/promises", "node:fs/promises"]);
+
+const HTTP_MODULES = new Set(["http", "node:http", "https", "node:https"]);
+
+const SQL_DRIVER_PATTERNS = [
+  /^pg(\/|$)/,
+  /^pg-promise(\/|$)/,
+  /^mysql2?(\/|$)/,
+  /^kysely(\/|$)/,
+  /^drizzle-orm(\/|$)/,
+  /^better-sqlite3(\/|$)/,
+];
+
+const CLI_LIB_PATTERNS = [/^yargs(\/|$)/, /^commander(\/|$)/];
+
+const MESSAGE_ID_BY_TARGET = {
+  argv: "rawArgv",
+  cli: "rawCli",
+  fetch: "rawFetch",
+  fs: "rawFs",
+  http: "rawHttp",
+  sql: "rawSql",
+} as const satisfies Record<Target, MessageId>;
+
+/**
+ * Enforces the `prefer-effect-platform` Agent Code Guard rule.
+ */
+export const preferEffectPlatform = createRule<
+  [{ readonly disable?: readonly Target[] }],
+  MessageId
+>({
+  name: "prefer-effect-platform",
+  meta: {
+    type: "problem",
+    docs: {
+      description:
+        "Raw Node modules and third-party clients (fs, http, fetch, argv, sql, cli) bypass the typed Effect runtime; route through `@effect/platform` (or `@effect/sql` / `@effect/cli`) so the boundary stays validated.",
+      url: PRINCIPLE_URL.VALIDATE_AT_BOUNDARY,
+    },
+    messages: {
+      rawFs: "Raw `{{module}}` in an Effect file; use @effect/platform's FileSystem",
+      rawHttp:
+        "Raw `{{module}}` in an Effect file; use @effect/platform's HttpClient or HttpServer",
+      rawArgv: "process.argv in an Effect file; use @effect/cli",
+      rawFetch: "Bare fetch() in an Effect file; use @effect/platform's HttpClient",
+      rawSql: "Raw SQL client `{{module}}` in an Effect file; use @effect/sql",
+      rawCli: "Raw CLI library `{{module}}` in an Effect file; use @effect/cli",
+    },
+    schema: [
+      {
+        type: "object",
+        properties: {
+          disable: {
+            type: "array",
+            items: {
+              type: "string",
+              enum: ["fs", "http", "argv", "fetch", "sql", "cli"],
+            },
+            uniqueItems: true,
+          },
+        },
+        additionalProperties: false,
+      },
+    ],
+    fixable: undefined,
+    hasSuggestions: false,
+  },
+  defaultOptions: [{}],
+  create(context) {
+    const [options] = context.options;
+    const disabled = new Set<Target>(options?.disable ?? []);
+    return platformListeners(context, disabled);
+  },
+});
+
 function platformListeners(
   context: TSESLint.RuleContext<MessageId, [{ readonly disable?: readonly Target[] }]>,
   disabled: ReadonlySet<Target>,
@@ -92,18 +167,6 @@ function targetForImportSource(source: string): Target | null {
   return null;
 }
 
-const FS_MODULES = new Set(["fs", "node:fs", "fs/promises", "node:fs/promises"]);
-const HTTP_MODULES = new Set(["http", "node:http", "https", "node:https"]);
-const SQL_DRIVER_PATTERNS = [
-  /^pg(\/|$)/,
-  /^pg-promise(\/|$)/,
-  /^mysql2?(\/|$)/,
-  /^kysely(\/|$)/,
-  /^drizzle-orm(\/|$)/,
-  /^better-sqlite3(\/|$)/,
-];
-const CLI_LIB_PATTERNS = [/^yargs(\/|$)/, /^commander(\/|$)/];
-
 function isEffectRuntimeImport(node: TSESTree.ImportDeclaration): boolean {
   const source = node.source.value;
   if (typeof source !== "string") {
@@ -147,63 +210,3 @@ interface Pending {
   readonly target: Target;
   readonly module: string;
 }
-
-const MESSAGE_ID_BY_TARGET = {
-  argv: "rawArgv",
-  cli: "rawCli",
-  fetch: "rawFetch",
-  fs: "rawFs",
-  http: "rawHttp",
-  sql: "rawSql",
-} as const satisfies Record<Target, MessageId>;
-
-/**
- * Enforces the `prefer-effect-platform` Agent Code Guard rule.
- */
-export const preferEffectPlatform = createRule<
-  [{ readonly disable?: readonly Target[] }],
-  MessageId
->({
-  name: "prefer-effect-platform",
-  meta: {
-    type: "problem",
-    docs: {
-      description:
-        "Raw Node modules and third-party clients (fs, http, fetch, argv, sql, cli) bypass the typed Effect runtime; route through `@effect/platform` (or `@effect/sql` / `@effect/cli`) so the boundary stays validated.",
-      url: PRINCIPLE_URL.VALIDATE_AT_BOUNDARY,
-    },
-    messages: {
-      rawFs: "Raw `{{module}}` in an Effect file; use @effect/platform's FileSystem",
-      rawHttp:
-        "Raw `{{module}}` in an Effect file; use @effect/platform's HttpClient or HttpServer",
-      rawArgv: "process.argv in an Effect file; use @effect/cli",
-      rawFetch: "Bare fetch() in an Effect file; use @effect/platform's HttpClient",
-      rawSql: "Raw SQL client `{{module}}` in an Effect file; use @effect/sql",
-      rawCli: "Raw CLI library `{{module}}` in an Effect file; use @effect/cli",
-    },
-    schema: [
-      {
-        type: "object",
-        properties: {
-          disable: {
-            type: "array",
-            items: {
-              type: "string",
-              enum: ["fs", "http", "argv", "fetch", "sql", "cli"],
-            },
-            uniqueItems: true,
-          },
-        },
-        additionalProperties: false,
-      },
-    ],
-    fixable: undefined,
-    hasSuggestions: false,
-  },
-  defaultOptions: [{}],
-  create(context) {
-    const [options] = context.options;
-    const disabled = new Set<Target>(options?.disable ?? []);
-    return platformListeners(context, disabled);
-  },
-});

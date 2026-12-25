@@ -5,6 +5,8 @@
 
 import { AST_NODE_TYPES, type TSESTree } from "@typescript-eslint/utils";
 
+const BRAND_HELPER_RE = /^(as|make|to)[A-Z]/;
+
 /** Describes one hand-rolled nominal-brand constructor. */
 export interface ManualBrandConstructorMatch {
   readonly node: TSESTree.Node;
@@ -39,8 +41,6 @@ function getBrandHelperCastName(node: TSESTree.Node): string | null {
 function matchesBrandHelperName(displayName: string, targetType: string): boolean {
   return displayName === targetType || BRAND_HELPER_RE.test(displayName);
 }
-
-const BRAND_HELPER_RE = /^(as|make|to)[A-Z]/;
 
 function getBrandHelperExpression(node: TSESTree.Node): TSESTree.Expression | null {
   if (node.type === AST_NODE_TYPES.FunctionDeclaration) {

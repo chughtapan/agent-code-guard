@@ -13,7 +13,33 @@ import {
   stableShellFindings,
 } from "./test-support/import-evaluation-order.js";
 
+const BARRIER_REASON =
+  "registration publishes the registry token every observer module reads while it evaluates";
+const BEGIN_BARRIER = `// agent-code-guard: side-effect-import-begin -- evaluation-order: ${BARRIER_REASON}`;
+const END_BARRIER = `// agent-code-guard: side-effect-import-end -- evaluation-order: ${BARRIER_REASON}`;
 const CHARLIE_REEXPORT = 'export { charlieObservation } from "./charlie-observer.mjs";';
+
+const REGISTRY_MODULE = [
+  "/**",
+  " * @file Mutable registry the registration side effect publishes into.",
+  " */",
+  "",
+  'export const registry = { token: "unregistered" };',
+  "",
+].join("\n");
+
+const REGISTRATION_MODULE = [
+  "/**",
+  " * @file Bare side-effect module: publishes the registry token observers read while they evaluate.",
+  " */",
+  "",
+  'import { record } from "./recorder.mjs";',
+  'import { registry } from "./registry.mjs";',
+  "",
+  'registry.token = "registered";',
+  'record("evaluated registration");',
+  "",
+].join("\n");
 
 const ABOVE_BARRIER_IMPORTS = [
   'import { yankeeConstant } from "./yankee-constant.mjs";',
@@ -71,12 +97,6 @@ function consumerWith(shape: ConsumerShape): string {
   ].join("\n");
 }
 
-const BARRIER_REASON =
-  "registration publishes the registry token every observer module reads while it evaluates";
-
-const BEGIN_BARRIER = `// agent-code-guard: side-effect-import-begin -- evaluation-order: ${BARRIER_REASON}`;
-const END_BARRIER = `// agent-code-guard: side-effect-import-end -- evaluation-order: ${BARRIER_REASON}`;
-
 function bindingGraph(consumer: string): Readonly<Record<string, string>> {
   return {
     "alpha-constant.mjs": pureBindingModule("alphaConstant", "alpha"),
@@ -90,28 +110,6 @@ function bindingGraph(consumer: string): Readonly<Record<string, string>> {
     "zulu-constant.mjs": pureBindingModule("zuluConstant", "zulu"),
   };
 }
-
-const REGISTRY_MODULE = [
-  "/**",
-  " * @file Mutable registry the registration side effect publishes into.",
-  " */",
-  "",
-  'export const registry = { token: "unregistered" };',
-  "",
-].join("\n");
-
-const REGISTRATION_MODULE = [
-  "/**",
-  " * @file Bare side-effect module: publishes the registry token observers read while they evaluate.",
-  " */",
-  "",
-  'import { record } from "./recorder.mjs";',
-  'import { registry } from "./registry.mjs";',
-  "",
-  'registry.token = "registered";',
-  'record("evaluated registration");',
-  "",
-].join("\n");
 
 function observerModule(name: string, binding: string): string {
   return [

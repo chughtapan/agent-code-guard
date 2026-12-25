@@ -7,34 +7,7 @@ import { createRule } from "../../utils/create-rule.js";
 import { PRINCIPLE_URL } from "../../utils/principles.js";
 import { requireServices } from "../../utils/typed-linter/index.js";
 
-function effectRunnerCall(node: TSESTree.CallExpression): string | null {
-  if (node.callee.type !== AST_NODE_TYPES.MemberExpression) {
-    return null;
-  }
-  const callee = node.callee;
-  if (callee.computed) {
-    return null;
-  }
-  if (callee.object.type !== AST_NODE_TYPES.Identifier) {
-    return null;
-  }
-  if (callee.object.name !== "Effect") {
-    return null;
-  }
-  if (callee.property.type !== AST_NODE_TYPES.Identifier) {
-    return null;
-  }
-  if (!SCOPED_RUNNERS.has(callee.property.name)) {
-    return null;
-  }
-  return callee.property.name;
-}
-
 const SCOPED_RUNNERS = new Set(["runPromise", "runPromiseExit", "runSync", "runSyncExit"]);
-
-function typeStringMentionsScope(typeString: string): boolean {
-  return /\bScope(\.Scope)?\b/.test(typeString);
-}
 
 /**
  * Enforces the `runpromise-requires-scoped` Agent Code Guard rule.
@@ -88,3 +61,30 @@ export const runpromiseRequiresScoped = createRule({
     };
   },
 });
+
+function effectRunnerCall(node: TSESTree.CallExpression): string | null {
+  if (node.callee.type !== AST_NODE_TYPES.MemberExpression) {
+    return null;
+  }
+  const callee = node.callee;
+  if (callee.computed) {
+    return null;
+  }
+  if (callee.object.type !== AST_NODE_TYPES.Identifier) {
+    return null;
+  }
+  if (callee.object.name !== "Effect") {
+    return null;
+  }
+  if (callee.property.type !== AST_NODE_TYPES.Identifier) {
+    return null;
+  }
+  if (!SCOPED_RUNNERS.has(callee.property.name)) {
+    return null;
+  }
+  return callee.property.name;
+}
+
+function typeStringMentionsScope(typeString: string): boolean {
+  return /\bScope(\.Scope)?\b/.test(typeString);
+}

@@ -13,7 +13,8 @@ const CUSTOM_RULE_IDS: readonly string[] = [
   "agent-code-guard/no-vacuous-jsdoc",
   "agent-code-guard/require-stable-file-shell",
   "agent-code-guard/prefer-stepdown-function-order",
-  "agent-code-guard/prefer-declaration-below-first-use",
+  "agent-code-guard/prefer-type-below-first-use",
+  "agent-code-guard/prefer-values-above-functions",
 ];
 
 /**

@@ -1,20 +1,19 @@
 /**
- * @file Proves under real Node module evaluation that each layout
- * prefer-declaration-below-first-use leaves alone fails to load once the
- * dependency moves below its dependent or computes another result once it
- * moves below a statement run for its effect, and that each reported
- * declaration still loads once it moves below its first user.
+ * @file Proves under real Node module evaluation that each load need the
+ * declaration graph finds is real: the module fails to load once the
+ * dependency moves below its dependent. A value the graph leaves free still
+ * loads once it moves below its first user.
  */
 
 import { describe, expect, it } from "vitest";
-import { CALLED_FIXTURES, EFFECT_ORDER_FIXTURES } from "./test-support/declaration-order-called-fixtures.js";
+import { CALLED_FIXTURES } from "./test-support/declaration-order-called-fixtures.js";
 import { FORCED_FIXTURES, type OrderFixture } from "./test-support/declaration-order-fixtures.js";
 import { REPORTED_FIXTURES } from "./test-support/declaration-order-reported-fixtures.js";
 import { declarationOrderReports, loadStatements, movedBelow } from "./test-support/declaration-order.js";
 
 const PINNED_FIXTURES = [...FORCED_FIXTURES, ...CALLED_FIXTURES];
 
-describe("declarations the rule leaves above their dependent", { timeout: 30_000 }, () => {
+describe("values the graph holds above their dependent", { timeout: 30_000 }, () => {
   it.each(PINNED_FIXTURES)("$name: loads as written and is not reported", (fixture) => {
     const reports = declarationOrderReports(fixture.statements.join("\n"), fixture.options);
 
@@ -29,17 +28,7 @@ describe("declarations the rule leaves above their dependent", { timeout: 30_000
   });
 });
 
-describe("declarations the rule leaves above a statement run for its effect", { timeout: 30_000 }, () => {
-  it.each(EFFECT_ORDER_FIXTURES)("$name: is not reported, and computes another result when moved below", (fixture) => {
-    const moved = movedBelow(fixture.statements, fixture.declaration, fixture.below);
-
-    expect(declarationOrderReports(fixture.statements.join("\n"))).toEqual([]);
-    expect(loadStatements(fixture.statements)).toEqual([`result ${fixture.result}`]);
-    expect(loadStatements(moved)).toEqual([`result ${fixture.movedResult}`]);
-  });
-});
-
-describe("declarations the rule reports", { timeout: 30_000 }, () => {
+describe("values the graph leaves free", { timeout: 30_000 }, () => {
   it.each(REPORTED_FIXTURES)("$name: is reported with its first user", (fixture) => {
     const reports = declarationOrderReports(fixture.statements.join("\n"), fixture.options);
 
@@ -56,9 +45,9 @@ describe("declarations the rule reports", { timeout: 30_000 }, () => {
   });
 });
 
+const DECLARED_NAME = /^(?:export )?(?:const|class|function) (\w+)/u;
+
 function nameAt(fixture: OrderFixture): string {
   const match = DECLARED_NAME.exec(fixture.statements[fixture.declaration]);
   return match === null ? "" : match[1];
 }
-
-const DECLARED_NAME = /^(?:export )?(?:const|class|function) (\w+)/u;

@@ -151,7 +151,7 @@ export const googleTypeScriptRuleEntries: Record<string, RuleEntry> = {
     {
       allowNamedExports: true,
       classes: false,
-      enums: false,
+      enums: true,
       functions: false,
       ignoreTypeReferences: true,
       typedefs: false,

@@ -120,13 +120,6 @@ describe("callees the rule reports", { timeout: 30_000 }, () => {
   });
 });
 
-function edgeReports(statements: readonly string[]): ReadonlyArray<string | undefined> {
-  return new TSESLint.Linter()
-    .verify(statements.join("\n"), LINT_CONFIG, { filename: "consumer.ts" })
-    .map((message) => message.messageId)
-    .filter((messageId) => messageId !== "declarationOutOfStoryBand");
-}
-
 const LINT_CONFIG: TSESLint.FlatConfig.Config = {
   files: ["**/*.ts"],
   languageOptions: {
@@ -136,3 +129,10 @@ const LINT_CONFIG: TSESLint.FlatConfig.Config = {
   plugins: { "agent-code-guard": { rules: { "prefer-stepdown-function-order": preferStepdownFunctionOrder } } },
   rules: { "agent-code-guard/prefer-stepdown-function-order": "error" },
 };
+
+function edgeReports(statements: readonly string[]): ReadonlyArray<string | undefined> {
+  return new TSESLint.Linter()
+    .verify(statements.join("\n"), LINT_CONFIG, { filename: "consumer.ts" })
+    .map((message) => message.messageId)
+    .filter((messageId) => messageId !== "declarationOutOfStoryBand");
+}

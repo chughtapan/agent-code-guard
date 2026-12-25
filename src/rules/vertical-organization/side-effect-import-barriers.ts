@@ -5,6 +5,9 @@
 
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from "@typescript-eslint/utils";
 
+const BARRIER_PREFIX = "// agent-code-guard: side-effect-import-";
+const BARRIER_SEPARATOR = " -- evaluation-order: ";
+
 /** Identifies one bare-import barrier diagnostic. */
 export type BareImportBarrierMessageId =
   | "missingSideEffectImportBeginBarrier"
@@ -67,9 +70,6 @@ export function parseSideEffectImportBarrier(
   const reason = text.slice(separator + BARRIER_SEPARATOR.length).trim();
   return reason === "" ? undefined : { kind, reason };
 }
-
-const BARRIER_PREFIX = "// agent-code-guard: side-effect-import-";
-const BARRIER_SEPARATOR = " -- evaluation-order: ";
 
 /**
  * Tests whether two source elements occupy adjacent lines with whitespace only.

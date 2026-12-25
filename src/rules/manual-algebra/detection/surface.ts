@@ -19,6 +19,8 @@ export interface Surface {
 
 type SurfaceKind = "type" | "interface" | "class" | "object" | "function";
 
+const NAMESPACE_QUALIFIER = /^\p{Lu}/u;
+
 /**
  * Reads the manual-algebra surface represented by a supported declaration.
  * @param node The declaration node to inspect.
@@ -290,8 +292,6 @@ function isNamespaceQualifiedRead(node: TSESTree.MemberExpression): boolean {
   return node.object.type === AST_NODE_TYPES.Identifier &&
     NAMESPACE_QUALIFIER.test(node.object.name);
 }
-
-const NAMESPACE_QUALIFIER = /^\p{Lu}/u;
 
 function walkNodeValue(value: unknown, visit: (node: TSESTree.Node) => void): void {
   if (Array.isArray(value)) {

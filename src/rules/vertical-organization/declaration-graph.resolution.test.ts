@@ -1,14 +1,14 @@
 /**
- * @file Covers how prefer-declaration-below-first-use resolves names, users
- * and wrapper shapes before it reports a declaration.
+ * @file Covers how the declaration graph resolves names, users and wrapper
+ * shapes.
  */
 
-import { preferDeclarationBelowFirstUse as rule } from "./prefer-declaration-below-first-use.js";
+import { loadOrderProbe as rule } from "./test-support/load-order-probe.js";
 import { stepdownRuleTester } from "./test-support/stepdown.js";
 
 const ruleTester = stepdownRuleTester();
 
-ruleTester.run("prefer-declaration-below-first-use: resolution", rule, {
+ruleTester.run("declaration graph: resolution", rule, {
   valid: [],
   invalid: [
     {
@@ -20,26 +20,6 @@ ruleTester.run("prefer-declaration-below-first-use: resolution", rule, {
         export function late() { return FIRST + SECOND; }
       `,
       errors: [above("FIRST", "late"), above("SECOND", "early")],
-    },
-    {
-      name: "a declared value takes its first user of any kind",
-      code: `
-        declare const VERSION: string;
-        export type Version = typeof VERSION;
-        export function version() { return VERSION; }
-      `,
-      errors: [above("VERSION", "Version")],
-    },
-    {
-      name: "a type named only by overload signatures is used by their implementation",
-      code: `
-        interface Parsed { readonly text: string }
-        function parse(input: string): Parsed;
-        function parse(input: number): Parsed;
-        function parse(input: number | string) { return { text: String(input) }; }
-        export function run() { return parse(1); }
-      `,
-      errors: [above("Parsed", "parse")],
     },
     {
       name: "a re-export of another module's binding does not export a local of that name",
@@ -100,5 +80,5 @@ ruleTester.run("prefer-declaration-below-first-use: resolution", rule, {
 });
 
 function above(name: string, user: string) {
-  return { messageId: "declarationAboveFirstUse" as const, data: { name, user } };
+  return { messageId: "freeAboveFirstUse" as const, data: { name, user } };
 }

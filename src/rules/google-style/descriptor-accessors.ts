@@ -8,6 +8,41 @@ import { createRule } from "../utils/create-rule.js";
 import { getUnshadowedGlobalStaticCall } from "../utils/global-namespace.js";
 import { PRINCIPLE_URL } from "../utils/principles.js";
 
+const DESCRIPTOR_NAMESPACES: ReadonlySet<string> = new Set(["Object", "Reflect"]);
+
+/**
+ * Rejects descriptor accessors defined through Object or Reflect APIs.
+ */
+export const noDefinePropertyAccessors = createRule({
+  name: "no-define-property-accessors",
+  meta: {
+    type: "suggestion",
+    docs: {
+      description:
+        "Language-level accessors are visible to TypeScript and readers; descriptor accessors hide the class contract.",
+      url: PRINCIPLE_URL.TYPES_BEAT_TESTS,
+    },
+    messages: {
+      descriptorAccessor:
+        "Declare getters and setters with language syntax instead of Object or Reflect property descriptors.",
+    },
+    schema: [],
+    fixable: undefined,
+    hasSuggestions: false,
+  },
+  defaultOptions: [],
+  create(context) {
+    const sourceCode = context.sourceCode;
+    return {
+      CallExpression(node) {
+        if (callDefinesAccessor(sourceCode, node)) {
+          context.report({ node, messageId: "descriptorAccessor" });
+        }
+      },
+    };
+  },
+});
+
 function callDefinesAccessor(
   sourceCode: Readonly<TSESLint.SourceCode>,
   node: TSESTree.CallExpression,
@@ -58,8 +93,6 @@ function descriptorStaticCall(
     DESCRIPTOR_NAMESPACES,
   );
 }
-
-const DESCRIPTOR_NAMESPACES: ReadonlySet<string> = new Set(["Object", "Reflect"]);
 
 function bulkDescriptorMapHasAccessor(
   sourceCode: Readonly<TSESLint.SourceCode>,
@@ -211,36 +244,3 @@ function constInitializer(
   }
   return null;
 }
-
-/**
- * Rejects descriptor accessors defined through Object or Reflect APIs.
- */
-export const noDefinePropertyAccessors = createRule({
-  name: "no-define-property-accessors",
-  meta: {
-    type: "suggestion",
-    docs: {
-      description:
-        "Language-level accessors are visible to TypeScript and readers; descriptor accessors hide the class contract.",
-      url: PRINCIPLE_URL.TYPES_BEAT_TESTS,
-    },
-    messages: {
-      descriptorAccessor:
-        "Declare getters and setters with language syntax instead of Object or Reflect property descriptors.",
-    },
-    schema: [],
-    fixable: undefined,
-    hasSuggestions: false,
-  },
-  defaultOptions: [],
-  create(context) {
-    const sourceCode = context.sourceCode;
-    return {
-      CallExpression(node) {
-        if (callDefinesAccessor(sourceCode, node)) {
-          context.report({ node, messageId: "descriptorAccessor" });
-        }
-      },
-    };
-  },
-});

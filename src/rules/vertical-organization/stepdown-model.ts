@@ -16,7 +16,8 @@ export type Container = TSESTree.Program | TSESTree.ClassBody;
 /** Describes one eligible function, function-valued `const` or method in its declaration-order band. */
 export interface Implementation {
   readonly declaration: Declaration;
-  readonly function: FunctionImplementation;
+  /** The function, or the initializer of a `const` bound to a program. */
+  readonly function: FunctionImplementation | TSESTree.Expression;
   readonly container: Container;
   readonly band: number;
   readonly bandName: string;

@@ -13,53 +13,6 @@ import {
   stableShellFindings,
 } from "./test-support/import-evaluation-order.js";
 
-const SORTED_IMPORTS = [
-  'import { dependentLabel } from "./cycle-dependent.mjs";',
-  'import { doorLabel } from "./cycle-door.mjs";',
-  'import { alphaValue } from "./pure-alpha.mjs";',
-  'import { zuluValue } from "./pure-zulu.mjs";',
-];
-
-const PRE_MIGRATION_IMPORTS = [
-  SORTED_IMPORTS[3],
-  SORTED_IMPORTS[1],
-  SORTED_IMPORTS[0],
-  SORTED_IMPORTS[2],
-];
-
-const EXPECTED_TRACE = [
-  "evaluated cycle-leaf",
-  "evaluated cycle-hub",
-  "evaluated cycle-door",
-  "evaluated cycle-dependent",
-  "result door>hub>leaf@door dependent>door>hub>leaf@door alpha zulu",
-];
-
-function consumerWith(imports: readonly string[]): string {
-  return [
-    "/**",
-    " * @file Cycle consumer whose import order the migration's sorting phase rewrites.",
-    " */",
-    "",
-    ...imports,
-    "",
-    'export const consumerResult = [doorLabel(), dependentLabel(), alphaValue, zuluValue].join(" ");',
-    "",
-  ].join("\n");
-}
-
-function cycleGraph(consumer: string): Readonly<Record<string, string>> {
-  return {
-    "consumer.mjs": consumer,
-    "cycle-dependent.mjs": DEPENDENT_MODULE,
-    "cycle-door.mjs": DOOR_MODULE,
-    "cycle-hub.mjs": HUB_MODULE,
-    "cycle-leaf.mjs": LEAF_MODULE,
-    "pure-alpha.mjs": pureBindingModule("alphaValue", "alpha"),
-    "pure-zulu.mjs": pureBindingModule("zuluValue", "zulu"),
-  };
-}
-
 const DOOR_MODULE = [
   "/**",
   " * @file Cycle door: the only member consumers import, and the entry the cycle is evaluated from.",
@@ -125,6 +78,53 @@ const DEPENDENT_MODULE = [
   "}",
   "",
 ].join("\n");
+
+const SORTED_IMPORTS = [
+  'import { dependentLabel } from "./cycle-dependent.mjs";',
+  'import { doorLabel } from "./cycle-door.mjs";',
+  'import { alphaValue } from "./pure-alpha.mjs";',
+  'import { zuluValue } from "./pure-zulu.mjs";',
+];
+
+const PRE_MIGRATION_IMPORTS = [
+  SORTED_IMPORTS[3],
+  SORTED_IMPORTS[1],
+  SORTED_IMPORTS[0],
+  SORTED_IMPORTS[2],
+];
+
+const EXPECTED_TRACE = [
+  "evaluated cycle-leaf",
+  "evaluated cycle-hub",
+  "evaluated cycle-door",
+  "evaluated cycle-dependent",
+  "result door>hub>leaf@door dependent>door>hub>leaf@door alpha zulu",
+];
+
+function consumerWith(imports: readonly string[]): string {
+  return [
+    "/**",
+    " * @file Cycle consumer whose import order the migration's sorting phase rewrites.",
+    " */",
+    "",
+    ...imports,
+    "",
+    'export const consumerResult = [doorLabel(), dependentLabel(), alphaValue, zuluValue].join(" ");',
+    "",
+  ].join("\n");
+}
+
+function cycleGraph(consumer: string): Readonly<Record<string, string>> {
+  return {
+    "consumer.mjs": consumer,
+    "cycle-dependent.mjs": DEPENDENT_MODULE,
+    "cycle-door.mjs": DOOR_MODULE,
+    "cycle-hub.mjs": HUB_MODULE,
+    "cycle-leaf.mjs": LEAF_MODULE,
+    "pure-alpha.mjs": pureBindingModule("alphaValue", "alpha"),
+    "pure-zulu.mjs": pureBindingModule("zuluValue", "zulu"),
+  };
+}
 
 describe("vertical-organization ESM-cycle import-evaluation fixture", () => {
   it("passes the stable-shell guard that gates the sorting phase", () => {

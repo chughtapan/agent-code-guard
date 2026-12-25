@@ -15,6 +15,72 @@ import {
   reportBareImportBarrierViolations,
 } from "./side-effect-import-barriers.js";
 
+const LICENSE_PREFIX = /^(SPDX-License-Identifier:|SPDX-FileCopyrightText:|Copyright|©)/u;
+
+// eslint-disable-next-line sonarjs/regex-complexity -- This is the bounded TypeScript triple-slash directive grammar.
+const TRIPLE_SLASH_DIRECTIVE = /^\/\/\/\s*<(?:reference\s+(?:path|types|lib)=(?:"[^"]+"|'[^']+')|amd-module\s+name=(?:"[^"]+"|'[^']+')|amd-dependency\s+path=(?:"[^"]+"|'[^']+'))\s*\/?>(?:\s*)$/u;
+
+/**
+ * Enforces a canonical JSDoc overview, a contiguous import shell, and paired
+ * bare-import barriers. On request, the overview must link an exported
+ * declaration.
+ */
+export const requireStableFileShell = createRule<Options, MessageIds>({
+  name: "require-stable-file-shell",
+  meta: {
+    type: "problem",
+    docs: {
+      description: "Requires one canonical @file overview and reasoned hard partitions around bare side-effect imports.",
+      url: PRINCIPLE_URL.DISCIPLINE,
+    },
+    messages: {
+      missingCanonicalFileOverview: "File requires exactly one canonical JSDoc @file overview.",
+      multipleCanonicalFileOverviews: "File contains more than one canonical JSDoc @file overview.",
+      duplicateFileTag: "A canonical JSDoc overview contains more than one @file tag.",
+      fileOverviewMissingEntryLink:
+        "The @file overview must say where to start reading with an inline {@link Name} to a declaration this file exports.",
+      disallowedPreamble: "Only a byte-zero hashbang and SPDX/copyright comments may precede the @file overview.",
+      contentBeforeFileOverview: "Code or an import appears before the canonical @file overview.",
+      importShellInterrupted: "Import declarations must form one contiguous shell after the overview preamble.",
+      missingSideEffectImportBeginBarrier: "Bare side-effect import requires an immediately preceding evaluation-order begin barrier.",
+      missingSideEffectImportEndBarrier: "Bare side-effect import requires an immediately following evaluation-order end barrier.",
+      invalidSideEffectImportBarrier: "Side-effect import barriers must use the exact evaluation-order marker grammar.",
+      mismatchedSideEffectImportBarrier: "Side-effect import begin and end barriers must state the identical evaluation-order reason.",
+    },
+    schema: [
+      {
+        type: "object",
+        properties: { entryLink: { type: "string", enum: ["off", "exported"], default: "off" } },
+        additionalProperties: false,
+      },
+    ],
+    fixable: undefined,
+    hasSuggestions: false,
+  },
+  defaultOptions: [{ entryLink: "off" }],
+  create(context, [options]) {
+    return {
+      "Program:exit"(program: TSESTree.Program) {
+        const sourceCode = context.sourceCode;
+        const overview = reportOverviewViolations(context, sourceCode, program, parseJsdocBlocks(sourceCode));
+        const overviewOptions = { context, sourceCode, program, overview };
+        reportOverviewPreambleViolations(overviewOptions);
+        if (options?.entryLink === "exported") {
+          reportMissingEntryLink(overviewOptions);
+        }
+        reportImportShellViolations(overviewOptions);
+        reportBareImportBarrierViolations({
+          sourceCode,
+          program,
+          report(statement, messageId) {
+            context.report({ node: statement, messageId });
+          },
+        });
+      },
+    };
+  },
+});
+
 function reportOverviewViolations(
   context: ShellContext,
   sourceCode: TSESLint.SourceCode,
@@ -208,14 +274,9 @@ function isLicenseComment(token: TSESLint.AST.Token): boolean {
   return text !== undefined && LICENSE_PREFIX.test(text.trim());
 }
 
-const LICENSE_PREFIX = /^(SPDX-License-Identifier:|SPDX-FileCopyrightText:|Copyright|©)/u;
-
 function isTripleSlashDirective(sourceCode: TSESLint.SourceCode, token: TSESLint.AST.Token): boolean {
   return TRIPLE_SLASH_DIRECTIVE.test(raw(sourceCode, token));
 }
-
-// eslint-disable-next-line sonarjs/regex-complexity -- This is the bounded TypeScript triple-slash directive grammar.
-const TRIPLE_SLASH_DIRECTIVE = /^\/\/\/\s*<(?:reference\s+(?:path|types|lib)=(?:"[^"]+"|'[^']+')|amd-module\s+name=(?:"[^"]+"|'[^']+')|amd-dependency\s+path=(?:"[^"]+"|'[^']+'))\s*\/?>(?:\s*)$/u;
 
 function beginsImmediateBareSideEffectImport(
   sourceCode: TSESLint.SourceCode,
@@ -260,64 +321,3 @@ function reportIndex(
   const loc = context.sourceCode.getLocFromIndex(index);
   context.report({ loc: { start: loc, end: loc }, messageId });
 }
-
-/**
- * Enforces a canonical JSDoc overview, a contiguous import shell, and paired
- * bare-import barriers. On request, the overview must link an exported
- * declaration.
- */
-export const requireStableFileShell = createRule<Options, MessageIds>({
-  name: "require-stable-file-shell",
-  meta: {
-    type: "problem",
-    docs: {
-      description: "Requires one canonical @file overview and reasoned hard partitions around bare side-effect imports.",
-      url: PRINCIPLE_URL.DISCIPLINE,
-    },
-    messages: {
-      missingCanonicalFileOverview: "File requires exactly one canonical JSDoc @file overview.",
-      multipleCanonicalFileOverviews: "File contains more than one canonical JSDoc @file overview.",
-      duplicateFileTag: "A canonical JSDoc overview contains more than one @file tag.",
-      fileOverviewMissingEntryLink:
-        "The @file overview must say where to start reading with an inline {@link Name} to a declaration this file exports.",
-      disallowedPreamble: "Only a byte-zero hashbang and SPDX/copyright comments may precede the @file overview.",
-      contentBeforeFileOverview: "Code or an import appears before the canonical @file overview.",
-      importShellInterrupted: "Import declarations must form one contiguous shell after the overview preamble.",
-      missingSideEffectImportBeginBarrier: "Bare side-effect import requires an immediately preceding evaluation-order begin barrier.",
-      missingSideEffectImportEndBarrier: "Bare side-effect import requires an immediately following evaluation-order end barrier.",
-      invalidSideEffectImportBarrier: "Side-effect import barriers must use the exact evaluation-order marker grammar.",
-      mismatchedSideEffectImportBarrier: "Side-effect import begin and end barriers must state the identical evaluation-order reason.",
-    },
-    schema: [
-      {
-        type: "object",
-        properties: { entryLink: { type: "string", enum: ["off", "exported"], default: "off" } },
-        additionalProperties: false,
-      },
-    ],
-    fixable: undefined,
-    hasSuggestions: false,
-  },
-  defaultOptions: [{ entryLink: "off" }],
-  create(context, [options]) {
-    return {
-      "Program:exit"(program: TSESTree.Program) {
-        const sourceCode = context.sourceCode;
-        const overview = reportOverviewViolations(context, sourceCode, program, parseJsdocBlocks(sourceCode));
-        const overviewOptions = { context, sourceCode, program, overview };
-        reportOverviewPreambleViolations(overviewOptions);
-        if (options?.entryLink === "exported") {
-          reportMissingEntryLink(overviewOptions);
-        }
-        reportImportShellViolations(overviewOptions);
-        reportBareImportBarrierViolations({
-          sourceCode,
-          program,
-          report(statement, messageId) {
-            context.report({ node: statement, messageId });
-          },
-        });
-      },
-    };
-  },
-});

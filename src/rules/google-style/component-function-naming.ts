@@ -13,105 +13,7 @@ import {
   returnTypeSignalsComponent,
 } from "./component-return-signals.js";
 
-function containingFunction(node: TSESTree.Node): CandidateFunction | null {
-  let current: TSESTree.Node | null | undefined = node.parent;
-  while (current != null && !isFunctionNode(current)) {
-    current = current.parent;
-  }
-  const candidate = current ?? null;
-  return isFunctionNode(candidate) ? candidate : null;
-}
-
-function isFunctionNode(node: TSESTree.Node | null): node is CandidateFunction {
-  return node?.type === AST_NODE_TYPES.ArrowFunctionExpression ||
-    node?.type === AST_NODE_TYPES.FunctionDeclaration ||
-    node?.type === AST_NODE_TYPES.FunctionExpression;
-}
-
-function isFunctionInitializer(node: TSESTree.Node | null): node is CandidateFunction {
-  return node?.type === AST_NODE_TYPES.ArrowFunctionExpression ||
-    node?.type === AST_NODE_TYPES.FunctionExpression;
-}
-
-function declaredVariable(
-  sourceCode: Readonly<TSESLint.SourceCode>,
-  declaration: TSESTree.FunctionDeclaration | TSESTree.VariableDeclarator,
-  name: string,
-): TSESLint.Scope.Variable | null {
-  return sourceCode.getDeclaredVariables(declaration).find(
-    (variable) => variable.name === name,
-  ) ?? null;
-}
-
-function topLevelVariable(node: TSESTree.VariableDeclarator): boolean {
-  const declaration = node.parent;
-  if (declaration.type !== AST_NODE_TYPES.VariableDeclaration) {
-    return false;
-  }
-  const parent = declaration.parent;
-  return parent.type === AST_NODE_TYPES.Program ||
-    (parent.type === AST_NODE_TYPES.ExportNamedDeclaration &&
-      parent.parent.type === AST_NODE_TYPES.Program);
-}
-
-function reportCandidate(
-  context: Readonly<
-    TSESLint.RuleContext<"componentUpperCamel" | "ordinaryLowerCamel", []>
-  >,
-  state: ClassificationState,
-  candidate: FunctionCandidate,
-): void {
-  const upperCamel = /^\p{Lu}/u.test(candidate.name.name);
-  const component = isComponent(context.sourceCode, state, candidate, upperCamel);
-  if (component && !upperCamel) {
-    context.report({ node: candidate.name, messageId: "componentUpperCamel" });
-    return;
-  }
-  const globalConstant =
-    candidate.variable &&
-    candidate.globalVariable &&
-    CONSTANT_CASE_PATTERN.test(candidate.name.name);
-  if (!component && upperCamel && !globalConstant) {
-    context.report({ node: candidate.name, messageId: "ordinaryLowerCamel" });
-  }
-}
-
-interface FunctionCandidate {
-  readonly binding: TSESLint.Scope.Variable | null;
-  readonly functionNode: CandidateFunction;
-  readonly globalVariable: boolean;
-  readonly name: TSESTree.Identifier;
-  readonly variable: boolean;
-}
-
-interface ClassificationState {
-  readonly jsxBindings: ReadonlySet<TSESLint.Scope.Variable>;
-  readonly recordedReturns: ReadonlyMap<
-    CandidateFunction,
-    ReadonlyArray<TSESTree.Expression | null>
-  >;
-}
-
 const CONSTANT_CASE_PATTERN = /^[A-Z][A-Z0-9_]*$/;
-
-function isComponent(
-  sourceCode: Readonly<TSESLint.SourceCode>,
-  state: ClassificationState,
-  candidate: FunctionCandidate,
-  upperCamel: boolean,
-): boolean {
-  if (candidate.binding !== null && state.jsxBindings.has(candidate.binding)) {
-    return true;
-  }
-  if (returnTypeSignalsComponent(sourceCode, candidate.functionNode, upperCamel)) {
-    return true;
-  }
-  return functionHasComponentReturnSignal(
-    sourceCode,
-    state.recordedReturns,
-    candidate.functionNode,
-  );
-}
 
 /**
  * Enforces Google Style's TSX-specific UpperCamelCase exception without
@@ -187,3 +89,101 @@ export const componentFunctionNaming = createRule({
     };
   },
 });
+
+interface FunctionCandidate {
+  readonly binding: TSESLint.Scope.Variable | null;
+  readonly functionNode: CandidateFunction;
+  readonly globalVariable: boolean;
+  readonly name: TSESTree.Identifier;
+  readonly variable: boolean;
+}
+
+interface ClassificationState {
+  readonly jsxBindings: ReadonlySet<TSESLint.Scope.Variable>;
+  readonly recordedReturns: ReadonlyMap<
+    CandidateFunction,
+    ReadonlyArray<TSESTree.Expression | null>
+  >;
+}
+
+function containingFunction(node: TSESTree.Node): CandidateFunction | null {
+  let current: TSESTree.Node | null | undefined = node.parent;
+  while (current != null && !isFunctionNode(current)) {
+    current = current.parent;
+  }
+  const candidate = current ?? null;
+  return isFunctionNode(candidate) ? candidate : null;
+}
+
+function isFunctionNode(node: TSESTree.Node | null): node is CandidateFunction {
+  return node?.type === AST_NODE_TYPES.ArrowFunctionExpression ||
+    node?.type === AST_NODE_TYPES.FunctionDeclaration ||
+    node?.type === AST_NODE_TYPES.FunctionExpression;
+}
+
+function isFunctionInitializer(node: TSESTree.Node | null): node is CandidateFunction {
+  return node?.type === AST_NODE_TYPES.ArrowFunctionExpression ||
+    node?.type === AST_NODE_TYPES.FunctionExpression;
+}
+
+function declaredVariable(
+  sourceCode: Readonly<TSESLint.SourceCode>,
+  declaration: TSESTree.FunctionDeclaration | TSESTree.VariableDeclarator,
+  name: string,
+): TSESLint.Scope.Variable | null {
+  return sourceCode.getDeclaredVariables(declaration).find(
+    (variable) => variable.name === name,
+  ) ?? null;
+}
+
+function topLevelVariable(node: TSESTree.VariableDeclarator): boolean {
+  const declaration = node.parent;
+  if (declaration.type !== AST_NODE_TYPES.VariableDeclaration) {
+    return false;
+  }
+  const parent = declaration.parent;
+  return parent.type === AST_NODE_TYPES.Program ||
+    (parent.type === AST_NODE_TYPES.ExportNamedDeclaration &&
+      parent.parent.type === AST_NODE_TYPES.Program);
+}
+
+function reportCandidate(
+  context: Readonly<
+    TSESLint.RuleContext<"componentUpperCamel" | "ordinaryLowerCamel", []>
+  >,
+  state: ClassificationState,
+  candidate: FunctionCandidate,
+): void {
+  const upperCamel = /^\p{Lu}/u.test(candidate.name.name);
+  const component = isComponent(context.sourceCode, state, candidate, upperCamel);
+  if (component && !upperCamel) {
+    context.report({ node: candidate.name, messageId: "componentUpperCamel" });
+    return;
+  }
+  const globalConstant =
+    candidate.variable &&
+    candidate.globalVariable &&
+    CONSTANT_CASE_PATTERN.test(candidate.name.name);
+  if (!component && upperCamel && !globalConstant) {
+    context.report({ node: candidate.name, messageId: "ordinaryLowerCamel" });
+  }
+}
+
+function isComponent(
+  sourceCode: Readonly<TSESLint.SourceCode>,
+  state: ClassificationState,
+  candidate: FunctionCandidate,
+  upperCamel: boolean,
+): boolean {
+  if (candidate.binding !== null && state.jsxBindings.has(candidate.binding)) {
+    return true;
+  }
+  if (returnTypeSignalsComponent(sourceCode, candidate.functionNode, upperCamel)) {
+    return true;
+  }
+  return functionHasComponentReturnSignal(
+    sourceCode,
+    state.recordedReturns,
+    candidate.functionNode,
+  );
+}

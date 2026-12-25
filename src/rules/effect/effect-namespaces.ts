@@ -87,6 +87,12 @@ export const EFFECT_TAGGED_TYPE_PATTERN = new RegExp(
   `\\b(?:${EFFECT_TAGGED_TYPE_NAMES.join("|")})\\b`,
 );
 
+const FUNCTION_WRAPPERS: ReadonlySet<string | null> = new Set(["fn", "fnUntraced"]);
+
+const EFFECT_MODULE = "effect/Effect";
+
+const EFFECT_PACKAGE = "effect";
+
 /**
  * Names the member of the `effect` package's `Effect` module that an
  * expression refers to. Follows the import binding, so `Effect.map`,
@@ -131,8 +137,6 @@ export function isEffectGeneratorRunner(callee: TSESTree.Expression): boolean {
   return name === "gen" || FUNCTION_WRAPPERS.has(name);
 }
 
-const FUNCTION_WRAPPERS: ReadonlySet<string | null> = new Set(["fn", "fnUntraced"]);
-
 // Only `Effect.fn` is curried: `Effect.fn("name")` returns the wrapper itself.
 function wrapperMemberName(callee: TSESTree.Expression): string | null {
   if (callee.type !== AST_NODE_TYPES.CallExpression) {
@@ -157,8 +161,6 @@ interface ScopeLookup {
   getScope(node: TSESTree.Node): TSESLint.Scope.Scope;
 }
 
-const EFFECT_MODULE = "effect/Effect";
-
 function isEffectModule(sourceCode: ScopeLookup, node: TSESTree.Expression): boolean {
   if (node.type === AST_NODE_TYPES.Identifier) {
     return (
@@ -174,8 +176,6 @@ function isEffectModule(sourceCode: ScopeLookup, node: TSESTree.Expression): boo
     isNamespaceImportOf(sourceCode, member.object, EFFECT_PACKAGE)
   );
 }
-
-const EFFECT_PACKAGE = "effect";
 
 function namedImportFrom(
   sourceCode: ScopeLookup,

@@ -3,7 +3,7 @@
  */
 
 import type { TSESLint, TSESTree } from "@typescript-eslint/utils";
-import type { FunctionImplementation, Implementation, Violation } from "./stepdown-model.js";
+import type { Implementation, Violation } from "./stepdown-model.js";
 import { createRule } from "../utils/create-rule.js";
 import { PRINCIPLE_URL } from "../utils/principles.js";
 import { buildDeclarationGraph } from "./declaration-graph.js";
@@ -22,9 +22,9 @@ import { loadOrderOf } from "./stepdown-load-order.js";
  * function is a `function` declaration or a `const` bound to a function. An
  * exported function that an earlier function uses may sit below its caller,
  * and a helper with several callers may sit anywhere among them. A `const`
- * function that module evaluation order needs above its caller or above an
- * export stays there. The rule intentionally does not fix: moving
- * declarations can change evaluation order.
+ * function that module evaluation order needs above its caller, above an
+ * export or above a value stays there. The rule intentionally does not fix:
+ * moving declarations can change evaluation order.
  */
 export const preferStepdownFunctionOrder = createRule<Options, MessageIds>({
   name: "prefer-stepdown-function-order",
@@ -72,12 +72,12 @@ type MessageIds = "declarationOutOfStoryBand" | "callerMustPrecedeCallee" | "cyc
 function reportViolations(context: StepdownContext, file: LintedFile): void {
   const wrappers = graphOptions(file.options);
   const loadOrder = loadOrderOf(buildDeclarationGraph(file.program, context.sourceCode, wrappers));
-  const implementations = collectImplementations(file.program, file.classBodies, wrappers.functionWrappers);
+  const implementations = collectImplementations(file.program, file.classBodies, wrappers);
   const byFunction = functionImplementations(implementations);
   const { violations, belowCaller } = collectCallOrder(file.calls, implementations, byFunction, context.sourceCode);
   reportBandViolations(context, groupByContainer(implementations), {
     belowCaller,
-    heldAboveExports: loadOrder.heldAboveExports,
+    heldAtLoad: loadOrder.heldAtLoad,
   });
   for (const violation of violations) {
     // The callee cannot move below the caller's whole component when evaluation order pins it above.
@@ -115,7 +115,7 @@ function reportEdgeViolation(
 
 function functionImplementations(
   implementations: readonly Implementation[],
-): WeakMap<FunctionImplementation, Implementation> {
+): WeakMap<TSESTree.Node, Implementation> {
   return new WeakMap(implementations.map((implementation) => [implementation.function, implementation]));
 }
 
@@ -125,8 +125,8 @@ function reportBandViolations(
   allowances: BandAllowances,
 ): void {
   for (const members of groups.values()) {
-    // A function held above an export is where it has to be, so it starts no internal band.
-    const banded = members.filter((member) => !allowances.heldAboveExports.has(member.declaration));
+    // A function held above an export or a value is where it has to be, so it starts no internal band.
+    const banded = members.filter((member) => !allowances.heldAtLoad.has(member.declaration));
     reportContainerBandViolations(context, banded, allowances.belowCaller);
   }
 }
@@ -135,8 +135,8 @@ function reportBandViolations(
 interface BandAllowances {
   /** Exported functions that an earlier function uses. */
   readonly belowCaller: ReadonlySet<Implementation>;
-  /** Declarations that an export below them evaluates at load, internal `const` functions among them. */
-  readonly heldAboveExports: ReadonlySet<TSESTree.Node>;
+  /** Declarations that an export or a value below them evaluates at load, internal `const` functions among them. */
+  readonly heldAtLoad: ReadonlySet<TSESTree.Node>;
 }
 
 function reportContainerBandViolations(

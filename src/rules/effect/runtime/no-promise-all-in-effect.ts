@@ -6,33 +6,6 @@ import { AST_NODE_TYPES, type TSESTree } from "@typescript-eslint/utils";
 import { createRule } from "../../utils/create-rule.js";
 import { PRINCIPLE_URL } from "../../utils/principles.js";
 
-function importsEffect(source: string): boolean {
-  return source === "effect" || source.startsWith("@effect/");
-}
-
-function promiseStaticName(node: TSESTree.CallExpression): string | null {
-  if (node.callee.type !== AST_NODE_TYPES.MemberExpression) {
-    return null;
-  }
-  const callee = node.callee;
-  if (callee.computed) {
-    return null;
-  }
-  if (callee.object.type !== AST_NODE_TYPES.Identifier) {
-    return null;
-  }
-  if (callee.object.name !== "Promise") {
-    return null;
-  }
-  if (callee.property.type !== AST_NODE_TYPES.Identifier) {
-    return null;
-  }
-  if (!PROMISE_STATICS.has(callee.property.name)) {
-    return null;
-  }
-  return callee.property.name;
-}
-
 const PROMISE_STATICS = new Set(["all", "allSettled", "race", "any"]);
 
 /**
@@ -87,3 +60,30 @@ export const noPromiseAllInEffect = createRule({
     };
   },
 });
+
+function importsEffect(source: string): boolean {
+  return source === "effect" || source.startsWith("@effect/");
+}
+
+function promiseStaticName(node: TSESTree.CallExpression): string | null {
+  if (node.callee.type !== AST_NODE_TYPES.MemberExpression) {
+    return null;
+  }
+  const callee = node.callee;
+  if (callee.computed) {
+    return null;
+  }
+  if (callee.object.type !== AST_NODE_TYPES.Identifier) {
+    return null;
+  }
+  if (callee.object.name !== "Promise") {
+    return null;
+  }
+  if (callee.property.type !== AST_NODE_TYPES.Identifier) {
+    return null;
+  }
+  if (!PROMISE_STATICS.has(callee.property.name)) {
+    return null;
+  }
+  return callee.property.name;
+}

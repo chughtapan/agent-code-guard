@@ -13,6 +13,20 @@ import {
 } from "./package-script-chain.js";
 
 const DEFAULT_SCRIPT_NAMES = ["lint"] as const;
+const KNIP_BINARY_NAMES: ReadonlySet<string> = new Set([
+  "agent-code-guard-knip",
+  "knip",
+]);
+
+const NON_CHECKING_KNIP_ARGUMENTS: ReadonlySet<string> = new Set([
+  "--help",
+  "--no-exit-code",
+  "--version",
+  "--watch",
+  "-V",
+  "-h",
+]);
+
 const packagePathFor = (context: Readonly<{ cwd?: string }>, option: Options): string =>
   path.resolve(option.packageJsonPath ?? path.join(cwdFor(context), "package.json"));
 
@@ -125,19 +139,6 @@ function directCommandRunsKnip(tokens: readonly string[]): boolean {
       argument.startsWith("--max-issues="),
   );
 }
-
-const KNIP_BINARY_NAMES: ReadonlySet<string> = new Set([
-  "agent-code-guard-knip",
-  "knip",
-]);
-const NON_CHECKING_KNIP_ARGUMENTS: ReadonlySet<string> = new Set([
-  "--help",
-  "--no-exit-code",
-  "--version",
-  "--watch",
-  "-V",
-  "-h",
-]);
 
 function absurd(value: never): never {
   throw new Error(`unreachable tag: ${JSON.stringify(value)}`);

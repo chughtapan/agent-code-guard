@@ -6,33 +6,6 @@ import { AST_NODE_TYPES, type TSESTree } from "@typescript-eslint/utils";
 import { createRule } from "../../utils/create-rule.js";
 import { PRINCIPLE_URL } from "../../utils/principles.js";
 
-function isSchemaTypeReference(annotation: TSESTree.TypeNode): boolean {
-  if (annotation.type !== AST_NODE_TYPES.TSTypeReference) {
-    return false;
-  }
-  return SCHEMA_TYPE_PATHS.some((path) => matchesQualifiedName(annotation.typeName, path));
-}
-
-function matchesQualifiedName(node: TSESTree.EntityName, parts: readonly string[]): boolean {
-  if (parts.length === 0) {
-    return false;
-  }
-  if (parts.length === 1) {
-    return node.type === AST_NODE_TYPES.Identifier && node.name === parts[0];
-  }
-  if (node.type !== AST_NODE_TYPES.TSQualifiedName) {
-    return false;
-  }
-  const last = parts[parts.length - 1];
-  if (node.right.type !== AST_NODE_TYPES.Identifier) {
-    return false;
-  }
-  if (node.right.name !== last) {
-    return false;
-  }
-  return matchesQualifiedName(node.left, parts.slice(0, -1));
-}
-
 const SCHEMA_TYPE_PATHS: ReadonlyArray<readonly string[]> = [
   ["Schema", "Schema", "Type"],
   ["Schema", "Schema", "Encoded"],
@@ -72,3 +45,30 @@ export const noSchemaTypeCast = createRule({
     };
   },
 });
+
+function isSchemaTypeReference(annotation: TSESTree.TypeNode): boolean {
+  if (annotation.type !== AST_NODE_TYPES.TSTypeReference) {
+    return false;
+  }
+  return SCHEMA_TYPE_PATHS.some((path) => matchesQualifiedName(annotation.typeName, path));
+}
+
+function matchesQualifiedName(node: TSESTree.EntityName, parts: readonly string[]): boolean {
+  if (parts.length === 0) {
+    return false;
+  }
+  if (parts.length === 1) {
+    return node.type === AST_NODE_TYPES.Identifier && node.name === parts[0];
+  }
+  if (node.type !== AST_NODE_TYPES.TSQualifiedName) {
+    return false;
+  }
+  const last = parts[parts.length - 1];
+  if (node.right.type !== AST_NODE_TYPES.Identifier) {
+    return false;
+  }
+  if (node.right.name !== last) {
+    return false;
+  }
+  return matchesQualifiedName(node.left, parts.slice(0, -1));
+}

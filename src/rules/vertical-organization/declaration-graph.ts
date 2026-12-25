@@ -9,6 +9,18 @@ import type { DeclarationGraph, EdgeKind, GraphOptions, Vertex } from "./declara
 import { collectReferences, type ReferenceEdges } from "./declaration-references.js";
 import { collectVertices } from "./declaration-vertices.js";
 
+const NO_EDGES: ReadonlyMap<Vertex, EdgeKind> = new Map();
+
+const EVALUATED_AT_LOAD: ReadonlySet<EdgeKind> = new Set<EdgeKind>(["load"]);
+
+const KEPT_FOR_A_CALL: ReadonlySet<EdgeKind> = new Set<EdgeKind>(["deferred"]);
+
+const EVALUATED_WHEN_CALLED: ReadonlySet<EdgeKind> = new Set<EdgeKind>(["load", "deferred"]);
+
+const EVALUATED_WHEN_RUN: ReadonlySet<EdgeKind> = new Set<EdgeKind>(["load", "deferred", "lazy"]);
+
+const EVERY_KIND: ReadonlySet<EdgeKind> = new Set<EdgeKind>(["type", "lazy", "deferred", "load"]);
+
 /**
  * Builds the declaration graph of one source file.
  *
@@ -26,10 +38,14 @@ export function buildDeclarationGraph(
   const edges = collectReferences(index, sourceCode, options);
   const users = incomingEdges(edges);
   const needs = new Map<Vertex, ReadonlySet<Vertex>>();
+  const closures = new Map<Vertex, ReadonlySet<Vertex>>();
+  const loadNeeds = (vertex: Vertex): ReadonlySet<Vertex> => remembered(needs, vertex, () => loadNeedsOf(vertex, edges));
   return {
     vertices: index.vertices,
     usersOf: (declaration) => users.get(declaration) ?? NO_EDGES,
-    loadNeeds: (vertex) => remembered(needs, vertex, () => loadNeedsOf(vertex, edges)),
+    loadNeeds,
+    loadClosure: (vertex) =>
+      remembered(closures, vertex, () => reachableFrom([...loadNeeds(vertex)], (reached) => [...loadNeeds(reached)])),
     reaches: (from, to) => reachableFrom([from], (reached) => targetsOf(reached, edges, EVERY_KIND)).has(to),
   };
 }
@@ -43,8 +59,6 @@ function incomingEdges(edges: ReferenceEdges): ReadonlyMap<Vertex, ReadonlyMap<V
   }
   return incoming;
 }
-
-const NO_EDGES: ReadonlyMap<Vertex, EdgeKind> = new Map();
 
 function remembered(
   needs: Map<Vertex, ReadonlySet<Vertex>>,
@@ -75,12 +89,6 @@ function loadNeedsOf(vertex: Vertex, edges: ReferenceEdges): ReadonlySet<Vertex>
 function calledThrough(reached: Vertex): ReadonlySet<EdgeKind> {
   return reached.kind === "function" ? EVALUATED_WHEN_CALLED : KEPT_FOR_A_CALL;
 }
-
-const EVALUATED_AT_LOAD: ReadonlySet<EdgeKind> = new Set<EdgeKind>(["load"]);
-const KEPT_FOR_A_CALL: ReadonlySet<EdgeKind> = new Set<EdgeKind>(["deferred"]);
-const EVALUATED_WHEN_CALLED: ReadonlySet<EdgeKind> = new Set<EdgeKind>(["load", "deferred"]);
-const EVALUATED_WHEN_RUN: ReadonlySet<EdgeKind> = new Set<EdgeKind>(["load", "deferred", "lazy"]);
-const EVERY_KIND: ReadonlySet<EdgeKind> = new Set<EdgeKind>(["type", "lazy", "deferred", "load"]);
 
 function targetsOf(vertex: Vertex, edges: ReferenceEdges, kinds: ReadonlySet<EdgeKind>): readonly Vertex[] {
   return [...(edges.get(vertex) ?? NO_EDGES)].flatMap(([target, kind]) => kinds.has(kind) ? [target] : []);

@@ -1,6 +1,6 @@
 /**
- * @file Lists runnable module layouts where prefer-declaration-below-first-use
- * reports a declaration that can move below its first user.
+ * @file Lists runnable module layouts where the declaration graph leaves a
+ * value free to move below its first user.
  */
 
 import {
@@ -11,7 +11,7 @@ import {
 } from "./declaration-order-fixtures.js";
 
 /**
- * Layouts the rule reports: the module still loads once the declaration moves
+ * Layouts the probe reports: the module still loads once the declaration moves
  * below its first user.
  */
 export const REPORTED_FIXTURES: readonly ReportedFixture[] = [

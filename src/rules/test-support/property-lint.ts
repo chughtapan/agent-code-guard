@@ -8,6 +8,10 @@ import * as tsParser from "@typescript-eslint/parser";
 import { Linter } from "eslint";
 import { plugin } from "../../index.js";
 
+const parser: Linter.Parser = tsParser;
+const pluginEntry: NonNullable<Linter.Config["plugins"]>[string] = plugin;
+const linter = new Linter();
+
 /**
  * Runs one rule over a source string.
  *
@@ -27,8 +31,6 @@ export function lintRule(
   return linter.verify(code, configFor(ruleId), { filename });
 }
 
-const linter = new Linter();
-
 function configFor(ruleId: string): Linter.Config {
   return {
     files: ["**/*.ts"],
@@ -40,6 +42,3 @@ function configFor(ruleId: string): Linter.Config {
     rules: { [ruleId]: "error" },
   };
 }
-
-const parser: Linter.Parser = tsParser;
-const pluginEntry: NonNullable<Linter.Config["plugins"]>[string] = plugin;

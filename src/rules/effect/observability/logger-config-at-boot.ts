@@ -6,39 +6,12 @@ import { AST_NODE_TYPES, type TSESTree } from "@typescript-eslint/utils";
 import { createRule } from "../../utils/create-rule.js";
 import { PRINCIPLE_URL } from "../../utils/principles.js";
 
-function isBootFile(filename: string): boolean {
-  return BOOT_FILE_PATTERNS.some((pattern) => pattern.test(filename));
-}
-
 const BOOT_FILE_PATTERNS = [
   /(^|[\\/])bin[\\/]/,
   /(^|[\\/])cli[\\/]/,
   /(^|[\\/])(main|cli|index|bootstrap|server)\.[cm]?[jt]sx?$/,
   /\.config\.[cm]?[jt]sx?$/,
 ];
-
-function loggerConfigCall(node: TSESTree.CallExpression): string | null {
-  if (node.callee.type !== AST_NODE_TYPES.MemberExpression) {
-    return null;
-  }
-  const callee = node.callee;
-  if (callee.computed) {
-    return null;
-  }
-  if (callee.object.type !== AST_NODE_TYPES.Identifier) {
-    return null;
-  }
-  if (callee.object.name !== "Logger") {
-    return null;
-  }
-  if (callee.property.type !== AST_NODE_TYPES.Identifier) {
-    return null;
-  }
-  if (!LOGGER_CONFIG_METHODS.has(callee.property.name)) {
-    return null;
-  }
-  return callee.property.name;
-}
 
 const LOGGER_CONFIG_METHODS = new Set([
   "withMinimumLogLevel",
@@ -86,3 +59,30 @@ export const loggerConfigAtBoot = createRule({
     };
   },
 });
+
+function isBootFile(filename: string): boolean {
+  return BOOT_FILE_PATTERNS.some((pattern) => pattern.test(filename));
+}
+
+function loggerConfigCall(node: TSESTree.CallExpression): string | null {
+  if (node.callee.type !== AST_NODE_TYPES.MemberExpression) {
+    return null;
+  }
+  const callee = node.callee;
+  if (callee.computed) {
+    return null;
+  }
+  if (callee.object.type !== AST_NODE_TYPES.Identifier) {
+    return null;
+  }
+  if (callee.object.name !== "Logger") {
+    return null;
+  }
+  if (callee.property.type !== AST_NODE_TYPES.Identifier) {
+    return null;
+  }
+  if (!LOGGER_CONFIG_METHODS.has(callee.property.name)) {
+    return null;
+  }
+  return callee.property.name;
+}

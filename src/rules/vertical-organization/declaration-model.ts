@@ -25,6 +25,14 @@ export interface DeclarationGraph {
    */
   loadNeeds(vertex: Vertex): ReadonlySet<Vertex>;
   /**
+   * Lists everything that must be initialized before one vertex is evaluated:
+   * its load needs, their load needs, and so on.
+   *
+   * @param vertex Vertex evaluated when the module loads.
+   * @returns Declarations that must sit above the vertex, directly or through another.
+   */
+  loadClosure(vertex: Vertex): ReadonlySet<Vertex>;
+  /**
    * Tests whether one vertex references another, directly or through others.
    *
    * @param from Vertex whose references are followed.
@@ -79,6 +87,8 @@ export interface GraphOptions {
   readonly functionWrappers: ReadonlySet<string>;
   /** Calls that keep a function argument for later instead of calling it. */
   readonly deferredCallbacks: ReadonlySet<string>;
+  /** Calls that build a program from a function or from another call, so a `const` bound to one is function-like. */
+  readonly programConstructors: ReadonlySet<string>;
   /** Whether a generator passed to a function wrapper runs only when its result is run. */
   readonly lazyBodies: boolean;
 }

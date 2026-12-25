@@ -36,12 +36,6 @@ const handwrittenPathArbitrary = fc
   )
   .map(([directory, base, extension]) => `${directory}/${base}${extension}`);
 
-async function expectStrictProjectDefaults(filePath: string) {
-  const config = await configFor(filePath);
-  expect(config.rules["agent-code-guard/require-stable-file-shell"]).toEqual([2]);
-  expect(config.languageOptions.parserOptions).toMatchObject(PROJECT_SERVICE_PARSER_OPTIONS);
-}
-
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 const PROJECT_SERVICE_PARSER_OPTIONS = {
@@ -56,31 +50,18 @@ const PROJECT_SERVICE_PARSER_OPTIONS = {
   tsconfigRootDir: repositoryRoot,
 };
 
-async function expectTestProjectRelaxations(filePath: string) {
-  const config = await configFor(filePath);
-  expect(config.languageOptions.parserOptions).toMatchObject(TEST_PROJECT_PARSER_OPTIONS);
-  expect(config.rules["agent-code-guard/async-keyword"]).toEqual([0]);
-  expect(config.rules["agent-code-guard/no-hardcoded-assertion-literals"]).toEqual([0]);
-}
-
 const TEST_PROJECT_PARSER_OPTIONS = {
   project: "./tsconfig.test.json",
   projectService: false,
   tsconfigRootDir: repositoryRoot,
 };
 
-async function expectVerticalOrganizationRules(filePath: string) {
-  const config = await configFor(filePath);
-  for (const ruleId of VERTICAL_ORGANIZATION_RULES) {
-    expect(config.rules[ruleId]).toEqual(expect.arrayContaining([2]));
-  }
-}
-
 const VERTICAL_ORGANIZATION_RULES = [
   "@typescript-eslint/adjacent-overload-signatures",
   "agent-code-guard/no-vacuous-jsdoc",
-  "agent-code-guard/prefer-declaration-below-first-use",
   "agent-code-guard/prefer-stepdown-function-order",
+  "agent-code-guard/prefer-type-below-first-use",
+  "agent-code-guard/prefer-values-above-functions",
   "agent-code-guard/require-stable-file-shell",
   "import-x/first",
   "jsdoc/require-file-overview",
@@ -92,6 +73,28 @@ const VERTICAL_ORGANIZATION_RULES = [
   "perfectionist/sort-named-exports",
   "perfectionist/sort-named-imports",
 ] as const;
+
+const eslint = new ESLint({ cwd: repositoryRoot });
+
+async function expectStrictProjectDefaults(filePath: string) {
+  const config = await configFor(filePath);
+  expect(config.rules["agent-code-guard/require-stable-file-shell"]).toEqual([2]);
+  expect(config.languageOptions.parserOptions).toMatchObject(PROJECT_SERVICE_PARSER_OPTIONS);
+}
+
+async function expectTestProjectRelaxations(filePath: string) {
+  const config = await configFor(filePath);
+  expect(config.languageOptions.parserOptions).toMatchObject(TEST_PROJECT_PARSER_OPTIONS);
+  expect(config.rules["agent-code-guard/async-keyword"]).toEqual([0]);
+  expect(config.rules["agent-code-guard/no-hardcoded-assertion-literals"]).toEqual([0]);
+}
+
+async function expectVerticalOrganizationRules(filePath: string) {
+  const config = await configFor(filePath);
+  for (const ruleId of VERTICAL_ORGANIZATION_RULES) {
+    expect(config.rules[ruleId]).toEqual(expect.arrayContaining([2]));
+  }
+}
 
 async function configFor(filePath: string) {
   const calculated = await rawConfigFor(filePath);
@@ -107,8 +110,6 @@ async function rawConfigFor(filePath: string) {
   );
   return calculated;
 }
-
-const eslint = new ESLint({ cwd: repositoryRoot });
 
 function isResolvedConfig(value: unknown): value is ResolvedConfig {
   if (!isPlainObject(value)) {

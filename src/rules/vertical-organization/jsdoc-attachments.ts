@@ -12,6 +12,16 @@ export interface AttachedCandidates {
   readonly represents: boolean;
 }
 
+// Only declaration-bearing nodes can attach JSDoc prose.
+const DOCUMENTED_DECLARATIONS: ReadonlySet<AST_NODE_TYPES> = new Set([
+  AST_NODE_TYPES.FunctionDeclaration,
+  AST_NODE_TYPES.ClassDeclaration,
+  AST_NODE_TYPES.MethodDefinition,
+  AST_NODE_TYPES.VariableDeclaration,
+  AST_NODE_TYPES.TSTypeAliasDeclaration,
+  AST_NODE_TYPES.TSInterfaceDeclaration,
+]);
+
 /**
  * Finds the declaration immediately documented by a JSDoc token.
  * @param sourceCode Source text and AST lookup services for the current file.
@@ -53,16 +63,6 @@ function isExportWrapper(
     node.type === AST_NODE_TYPES.ExportNamedDeclaration || node.type === AST_NODE_TYPES.ExportDefaultDeclaration
   );
 }
-
-// Only declaration-bearing nodes can attach JSDoc prose.
-const DOCUMENTED_DECLARATIONS: ReadonlySet<AST_NODE_TYPES> = new Set([
-  AST_NODE_TYPES.FunctionDeclaration,
-  AST_NODE_TYPES.ClassDeclaration,
-  AST_NODE_TYPES.MethodDefinition,
-  AST_NODE_TYPES.VariableDeclaration,
-  AST_NODE_TYPES.TSTypeAliasDeclaration,
-  AST_NODE_TYPES.TSInterfaceDeclaration,
-]);
 
 function isImmediateLeadingComment(
   sourceCode: TSESLint.SourceCode,

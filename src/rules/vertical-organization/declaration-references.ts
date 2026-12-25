@@ -10,6 +10,20 @@ import { isFunctionExpression, isWrapperCall } from "./declaration-wrappers.js";
 /** For each vertex, the declarations it references and the strongest kind of each reference. */
 export type ReferenceEdges = ReadonlyMap<Vertex, ReadonlyMap<Vertex, EdgeKind>>;
 
+const TYPE_ONLY_DECLARATIONS: ReadonlySet<AST_NODE_TYPES> = new Set([
+  AST_NODE_TYPES.TSTypeAliasDeclaration,
+  AST_NODE_TYPES.TSInterfaceDeclaration,
+]);
+
+const TYPE_DECLARATIONS: ReadonlySet<AST_NODE_TYPES> = new Set([
+  ...TYPE_ONLY_DECLARATIONS,
+  AST_NODE_TYPES.ClassDeclaration,
+  AST_NODE_TYPES.TSEnumDeclaration,
+  AST_NODE_TYPES.TSModuleDeclaration,
+]);
+
+const STRENGTH: Readonly<Record<EdgeKind, number>> = { type: 0, lazy: 1, deferred: 2, load: 3 };
+
 /**
  * Collects the references each vertex makes to the other vertices of its file.
  *
@@ -54,18 +68,6 @@ interface Targets {
   readonly values: readonly Vertex[];
   readonly types: readonly Vertex[];
 }
-
-const TYPE_ONLY_DECLARATIONS: ReadonlySet<AST_NODE_TYPES> = new Set([
-  AST_NODE_TYPES.TSTypeAliasDeclaration,
-  AST_NODE_TYPES.TSInterfaceDeclaration,
-]);
-
-const TYPE_DECLARATIONS: ReadonlySet<AST_NODE_TYPES> = new Set([
-  ...TYPE_ONLY_DECLARATIONS,
-  AST_NODE_TYPES.ClassDeclaration,
-  AST_NODE_TYPES.TSEnumDeclaration,
-  AST_NODE_TYPES.TSModuleDeclaration,
-]);
 
 function addReference(
   edges: Map<Vertex, Map<Vertex, EdgeKind>>,
@@ -121,8 +123,6 @@ function isTypeOnly(reference: TSESLint.Scope.Reference): boolean {
 function stronger(current: EdgeKind, next: EdgeKind): EdgeKind {
   return STRENGTH[current] > STRENGTH[next] ? current : next;
 }
-
-const STRENGTH: Readonly<Record<EdgeKind, number>> = { type: 0, lazy: 1, deferred: 2, load: 3 };
 
 // Anything not recognized as erased or deferred is evaluated at load. That is
 // the safe direction: a `load` edge only ever keeps a declaration where it is.

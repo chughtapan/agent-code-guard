@@ -12,8 +12,8 @@ Rule families are grouped by the kind of shape they inspect:
 - `testing/` catches committed test hygiene issues.
 - `tooling/` catches repo-quality gate drift such as dead-code checks falling
   out of the default lint script.
-- `vertical-organization/` provides non-fixing JSDoc, file-shell, stepdown
-  and declaration-order navigation rules.
+- `vertical-organization/` provides non-fixing JSDoc, file-shell, stepdown,
+  value-placement and type-order navigation rules.
 
 `registry.ts` is the plugin-facing facade. New rule families should get their
 own folder when they have more than one rule or need shared implementation.

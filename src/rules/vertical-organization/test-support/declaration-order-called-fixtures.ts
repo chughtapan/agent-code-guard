@@ -11,7 +11,7 @@ const READ = "function read() { return LIMIT; }";
 const LAZY_LOAD = "const load = Effect.fn(function* () { return read(); });";
 
 /**
- * Layouts the rule leaves alone: a statement above the hoisted `read` reaches
+ * Layouts the graph holds: a statement above the hoisted `read` reaches
  * it at load, so the module throws once the constant moves below `read`.
  */
 export const CALLED_FIXTURES: readonly OrderFixture[] = [
@@ -134,45 +134,3 @@ export const CALLED_FIXTURES: readonly OrderFixture[] = [
     result: "3",
   },
 ];
-
-/**
- * Layouts the rule leaves alone because a statement that declares nothing runs
- * between the declaration and its first user: the module loads either way, but
- * with another result once the declaration moves below that statement.
- */
-export const EFFECT_ORDER_FIXTURES: readonly EffectOrderFixture[] = [
-  {
-    name: "a value read from a registry before a statement fills it",
-    statements: [
-      "const registry = new Map();",
-      "const size = registry.size;",
-      "registry.set('first', 1);",
-      "function sizeAtStart() { return size; }",
-      "export const consumerResult = String(sizeAtStart());",
-    ],
-    declaration: 1,
-    below: 3,
-    result: "0",
-    movedResult: "1",
-  },
-  {
-    name: "a value copied from a counter before a statement advances it",
-    statements: [
-      "let counter = 0;",
-      "const first = counter;",
-      "counter += 1;",
-      "function firstCount() { return first; }",
-      "export const consumerResult = String(firstCount());",
-    ],
-    declaration: 1,
-    below: 3,
-    result: "0",
-    movedResult: "1",
-  },
-];
-
-/** A fixture whose move changes what the module computes instead of making it throw. */
-export interface EffectOrderFixture extends OrderFixture {
-  /** The result once the declaration sits below the statement that runs for its effect. */
-  readonly movedResult: string;
-}

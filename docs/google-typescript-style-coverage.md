@@ -41,7 +41,7 @@ deliberately ships no formatter rules or formatter gate.
 
 | Google clause family | Status | Enforcement or limitation |
 |---|---|---|
-| `const`/`let`, prefer `const`, never `var`, declaration before use | **Rule** | `no-var`, `prefer-const`, `block-scoped-var`, and `@typescript-eslint/no-use-before-define`. A function body may name a module-level declaration that sits below it, which `prefer-declaration-below-first-use` asks for. |
+| `const`/`let`, prefer `const`, never `var`, declaration before use | **Rule** | `no-var`, `prefer-const`, `block-scoped-var`, and `@typescript-eslint/no-use-before-define`. A function body may name a `const` function or a class that sits below it, which `prefer-stepdown-function-order` asks for; `prefer-values-above-functions` keeps every other top-level value above the functions that read it. |
 | One variable per declaration | **Rule** | `one-var: ["error", "never"]`. |
 | No `Array` or `Object` constructors | **Rule** | ESLint and TypeScript-ESLint `no-array-constructor`, plus `no-object-constructor`. |
 | Array non-index properties | **Compiler / review-only** | Typed arrays reject undeclared named properties. Dynamic or deliberately widened array values require review. |

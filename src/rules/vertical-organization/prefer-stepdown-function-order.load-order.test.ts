@@ -31,6 +31,60 @@ ruleTester.run("prefer-stepdown-function-order: load order", rule, {
       `,
     },
     {
+      name: "a const function an internal value runs at load may sit above the exported functions, with the value",
+      code: `
+        const build = () => new Set(["a"]);
+        const table = build();
+        export function lookup(key: string) { return table.has(key); }
+      `,
+    },
+    {
+      name: "a const function an exported function needs through a value may sit above it",
+      code: `
+        const backoff = () => ({ times: 3 });
+        const POLICY = backoff();
+        export function run() { return fetchUser(); }
+        export const fetchUser = Effect.fn("fetchUser")(function* () { return 1; }, Effect.retry(POLICY));
+      `,
+    },
+    {
+      name: "a const function a statement run for its effect calls may sit above the exported functions",
+      code: `
+        const register = () => registry.set("a", 1);
+        register();
+        export function size() { return registry.size; }
+      `,
+    },
+    {
+      name: "imports, constants and schemas, an exported entry function, then helpers",
+      code: `
+        import { Effect, Schema } from "effect";
+        const DEFAULT_PORT = 80;
+        export const Settings = Schema.Struct({ port: Schema.Number });
+        const decodeSettings = Schema.decodeUnknown(Settings);
+        enum Mode { Strict, Loose }
+        export const readSettings = Effect.fn("readSettings")(function* (input: unknown) {
+          const settings = yield* decodeSettings(input);
+          return withDefaults(settings);
+        });
+        function withDefaults(settings: Settings) {
+          return { port: settings.port || DEFAULT_PORT, mode: modeOf(settings) };
+        }
+        const modeOf = (settings: Settings) => (settings.port > 0 ? Mode.Strict : Mode.Loose);
+        interface Settings { readonly port: number }
+      `,
+    },
+    {
+      name: "values at the top do not start the internal band for the exported functions below them",
+      code: `
+        const LIMIT = 3;
+        const handlers = { limit: () => LIMIT };
+        let calls = 0;
+        export const double = () => limit() * 2;
+        export function limit() { calls += 1; return handlers.limit(); }
+      `,
+    },
+    {
       name: "a const function an exported class evaluates at load may sit above the exported functions",
       code: `
         const base = () => class {};
@@ -91,6 +145,8 @@ ruleTester.run("prefer-stepdown-function-order: load order", rule, {
         export function startupError() { return "startup"; }
       `,
       errors: [{
+        message: "settings belongs to the exported story band, which must precede an earlier internal declaration.",
+      }, {
         message: "startupError belongs to the exported story band, which must precede an earlier internal declaration.",
       }],
       output: null,
@@ -104,6 +160,18 @@ ruleTester.run("prefer-stepdown-function-order: load order", rule, {
       `,
       errors: [{
         message: "lookup belongs to the exported story band, which must precede an earlier internal declaration.",
+      }],
+      output: null,
+    },
+    {
+      name: "an internal function holds nothing above it, so the function it evaluates at load stays internal",
+      code: `
+        const recover = () => "recovered";
+        const run = Effect.fn("run")(function* () { return "ran"; }, Effect.catchAll(recover));
+        export function start() { return run(); }
+      `,
+      errors: [{
+        message: "start belongs to the exported story band, which must precede an earlier internal declaration.",
       }],
       output: null,
     },
@@ -133,16 +201,6 @@ ruleTester.run("prefer-stepdown-function-order: load order", rule, {
       output: null,
     },
     {
-      name: "a function an internal value runs at load is not held above the exports",
-      code: `
-        const build = () => new Set(["a"]);
-        const table = build();
-        export function lookup(key: string) { return table.has(key); }
-      `,
-      errors: [{ messageId: "declarationOutOfStoryBand" }],
-      output: null,
-    },
-    {
       name: "an exported type holds no function above it",
       code: `
         const build = () => new Set(["a"]);
@@ -161,6 +219,8 @@ ruleTester.run("prefer-stepdown-function-order: load order", rule, {
         export function startupError() { return read(); }
       `,
       errors: [{
+        message: "settingsLayer belongs to the exported story band, which must precede an earlier internal declaration.",
+      }, {
         message: "startupError belongs to the exported story band, which must precede an earlier internal declaration.",
       }],
       output: null,
@@ -172,7 +232,10 @@ ruleTester.run("prefer-stepdown-function-order: load order", rule, {
         const loadSettings = Effect.fn("loadSettings")(function* () { return read(); });
         export const settingsLayer = Layer.effect(Settings, loadSettings());
       `,
-      errors: [{ message: "loadSettings must precede its direct local callee read in the internal story band." }],
+      errors: [
+        { message: "loadSettings must precede its direct local callee read in the internal story band." },
+        { message: "settingsLayer belongs to the exported story band, which must precede an earlier internal declaration." },
+      ],
       output: null,
     },
     {

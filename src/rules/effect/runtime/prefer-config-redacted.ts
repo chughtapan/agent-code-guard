@@ -6,10 +6,6 @@ import { AST_NODE_TYPES, type TSESTree } from "@typescript-eslint/utils";
 import { createRule } from "../../utils/create-rule.js";
 import { PRINCIPLE_URL } from "../../utils/principles.js";
 
-function looksLikeSecretName(name: string): boolean {
-  return SECRET_NAME_TERMS.some((pattern) => pattern.test(name));
-}
-
 const SECRET_NAME_TERMS = [
   /api[_-]?key/i,
   /secret/i,
@@ -21,33 +17,6 @@ const SECRET_NAME_TERMS = [
   /bearer/i,
   /access[_-]?key/i,
 ];
-
-function isConfigStringCall(node: TSESTree.CallExpression): boolean {
-  if (node.callee.type !== AST_NODE_TYPES.MemberExpression) {
-    return false;
-  }
-  const callee = node.callee;
-  if (callee.computed) {
-    return false;
-  }
-  if (callee.object.type !== AST_NODE_TYPES.Identifier) {
-    return false;
-  }
-  if (callee.object.name !== "Config") {
-    return false;
-  }
-  if (callee.property.type !== AST_NODE_TYPES.Identifier) {
-    return false;
-  }
-  return callee.property.name === "string";
-}
-
-function literalStringValue(node: TSESTree.Node): string | null {
-  if (node.type !== AST_NODE_TYPES.Literal) {
-    return null;
-  }
-  return typeof node.value === "string" ? node.value : null;
-}
 
 /**
  * Enforces the `prefer-config-redacted` Agent Code Guard rule.
@@ -96,3 +65,34 @@ export const preferConfigRedacted = createRule({
     };
   },
 });
+
+function looksLikeSecretName(name: string): boolean {
+  return SECRET_NAME_TERMS.some((pattern) => pattern.test(name));
+}
+
+function isConfigStringCall(node: TSESTree.CallExpression): boolean {
+  if (node.callee.type !== AST_NODE_TYPES.MemberExpression) {
+    return false;
+  }
+  const callee = node.callee;
+  if (callee.computed) {
+    return false;
+  }
+  if (callee.object.type !== AST_NODE_TYPES.Identifier) {
+    return false;
+  }
+  if (callee.object.name !== "Config") {
+    return false;
+  }
+  if (callee.property.type !== AST_NODE_TYPES.Identifier) {
+    return false;
+  }
+  return callee.property.name === "string";
+}
+
+function literalStringValue(node: TSESTree.Node): string | null {
+  if (node.type !== AST_NODE_TYPES.Literal) {
+    return null;
+  }
+  return typeof node.value === "string" ? node.value : null;
+}
