@@ -17,6 +17,21 @@ export function unresolvedParameter(
   return params.find((parameter) => unresolvedParameterName(parameter) === name) ?? null;
 }
 
+/**
+ * Names a positional parameter whose declaration admits a missing value.
+ * @param parameter The parameter declaration.
+ * @returns The parameter name when it is optional, nullable or defaulted, or `null`.
+ */
+export function absenceAdmittingParameterName(parameter: TSESTree.Parameter): string | null {
+  if (parameter.type === AST_NODE_TYPES.Identifier) {
+    return identifierParameterIsUnresolved(parameter) ? parameter.name : null;
+  }
+  if (parameter.type !== AST_NODE_TYPES.AssignmentPattern) {
+    return null;
+  }
+  return parameter.left.type === AST_NODE_TYPES.Identifier ? parameter.left.name : null;
+}
+
 function unresolvedParameterName(parameter: TSESTree.Parameter): string | null {
   if (parameter.type === AST_NODE_TYPES.Identifier) {
     return identifierParameterIsUnresolved(parameter) ? parameter.name : null;

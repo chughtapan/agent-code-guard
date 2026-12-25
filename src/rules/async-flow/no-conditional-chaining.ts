@@ -2,15 +2,16 @@
  * @file Prevents unresolved optional parameters from propagating through conditional chains.
  */
 
-import { AST_NODE_TYPES, type TSESTree } from "@typescript-eslint/utils";
+import { AST_NODE_TYPES, type TSESLint, type TSESTree } from "@typescript-eslint/utils";
 import { createRule } from "../utils/create-rule.js";
 import { PRINCIPLE_URL } from "../utils/principles.js";
+import {
+  type FunctionNode,
+  moduleLevelCallee,
+  parameterOwner,
+  receivingParameterName,
+} from "./conditional-chaining-callee.js";
 import { unresolvedParameter } from "./conditional-chaining-parameters.js";
-
-type FunctionNode =
-  | TSESTree.ArrowFunctionExpression
-  | TSESTree.FunctionDeclaration
-  | TSESTree.FunctionExpression;
 
 const BOUNDARY_NAME_RE = /^(decode|from|normalize|parse|read|resolve)[A-Z_]/;
 
@@ -36,47 +37,87 @@ export const noConditionalChaining = createRule({
   },
   defaultOptions: [],
   create(context) {
+    const sourceCode = context.sourceCode;
     const reported = new WeakSet<TSESTree.Node>();
+    const forwardsByCall: Forward[][] = [];
+    const forwardsFromNestedFunctions: Forward[] = [];
 
-    function inspectCall(call: TSESTree.CallExpression): void {
-      const offending = call.arguments
-        .filter(
-          (argument): argument is TSESTree.Identifier =>
-            argument.type === AST_NODE_TYPES.Identifier,
-        )
-        .map((argument) => bindingForArgument(call, argument))
-        .find((binding): binding is BindingMatch => binding !== null);
-      if (offending !== undefined) {
-        flagBinding(offending);
-      }
+    function collectForwards(call: TSESTree.CallExpression): void {
+      const owner = enclosingFunction(call);
+      const passedOn = call.arguments.filter(
+        (argument): argument is TSESTree.Identifier => argument.type === AST_NODE_TYPES.Identifier,
+      );
+      forwardsByCall.push(forwardsFrom(sourceCode, call, passedOn, () => owner));
+      const nested = passedOn.filter((argument) => parameterOwner(sourceCode, argument) !== owner);
+      forwardsFromNestedFunctions.push(
+        ...forwardsFrom(sourceCode, call, nested, (argument) => parameterOwner(sourceCode, argument)),
+      );
     }
 
-    function flagBinding(binding: BindingMatch): void {
-      if (reported.has(binding.parameter)) {
+    function reportUnhandledForwards(): void {
+      const everyForward = [...forwardsByCall.flat(), ...forwardsFromNestedFunctions];
+      forwardsByCall
+        .map((forwards) => forwards.find((forward) => !calleeResolves(forward, everyForward)))
+        .filter((forward): forward is Forward => forward !== undefined)
+        .forEach(flagForward);
+    }
+
+    function calleeResolves(forward: Forward, everyForward: readonly Forward[]): boolean {
+      const implementation = moduleLevelCallee(sourceCode, forward.call)?.implementation ?? null;
+      if (implementation === null) {
+        return false;
+      }
+      const receiving = receivingParameterName(implementation, forward.call, forward.argument);
+      if (receiving === null) {
+        return false;
+      }
+      return !everyForward.some(
+        (onward) => onward.owner === implementation && onward.name === receiving,
+      );
+    }
+
+    function flagForward(forward: Forward): void {
+      if (reported.has(forward.parameter)) {
         return;
       }
-      reported.add(binding.parameter);
+      reported.add(forward.parameter);
       context.report({
-        node: binding.parameter,
+        node: forward.parameter,
         messageId: "conditionalChaining",
-        data: { name: binding.name },
+        data: { name: forward.name },
       });
     }
 
-    return { CallExpression: inspectCall };
+    return { CallExpression: collectForwards, "Program:exit": reportUnhandledForwards };
   },
 });
 
-interface BindingMatch {
+/** An optional or nullable parameter passed on, unresolved, to a call that is not a boundary. */
+interface Forward {
   readonly name: string;
   readonly parameter: TSESTree.Parameter;
+  readonly owner: FunctionNode;
+  readonly call: TSESTree.CallExpression;
+  readonly argument: TSESTree.Identifier;
 }
 
-function bindingForArgument(
+function forwardsFrom(
+  sourceCode: Readonly<TSESLint.SourceCode>,
+  call: TSESTree.CallExpression,
+  passedOn: readonly TSESTree.Identifier[],
+  ownerOf: (argument: TSESTree.Identifier) => FunctionNode | null,
+): Forward[] {
+  return passedOn
+    .map((argument) => forwardOfArgument(sourceCode, ownerOf(argument), call, argument))
+    .filter((forward): forward is Forward => forward !== null);
+}
+
+function forwardOfArgument(
+  sourceCode: Readonly<TSESLint.SourceCode>,
+  owner: FunctionNode | null,
   call: TSESTree.CallExpression,
   argument: TSESTree.Identifier,
-): BindingMatch | null {
-  const owner = enclosingFunction(call);
+): Forward | null {
   if (owner === null) {
     return null;
   }
@@ -90,7 +131,18 @@ function bindingForArgument(
   if (resolvedBeforeCall(owner, argument.name, call)) {
     return null;
   }
-  return { name: argument.name, parameter };
+  if (callsBoundaryNormalizer(sourceCode, call)) {
+    return null;
+  }
+  return { name: argument.name, parameter, owner, call, argument };
+}
+
+function callsBoundaryNormalizer(
+  sourceCode: Readonly<TSESLint.SourceCode>,
+  call: TSESTree.CallExpression,
+): boolean {
+  const callee = moduleLevelCallee(sourceCode, call);
+  return callee !== null && BOUNDARY_NAME_RE.test(callee.name);
 }
 
 function enclosingFunction(node: TSESTree.Node): FunctionNode | null {
