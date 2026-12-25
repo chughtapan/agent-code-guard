@@ -6,12 +6,14 @@
 import type { TSESTree } from "@typescript-eslint/utils";
 
 /** Function nodes that can own stepdown call edges. */
-export type FunctionImplementation = TSESTree.FunctionDeclaration | TSESTree.FunctionExpression;
-type Declaration = TSESTree.FunctionDeclaration | TSESTree.MethodDefinition;
+export type FunctionImplementation =
+  | TSESTree.ArrowFunctionExpression
+  | TSESTree.FunctionDeclaration
+  | TSESTree.FunctionExpression;
 /** AST containers whose implementations form independent ordering stories. */
 export type Container = TSESTree.Program | TSESTree.ClassBody;
 
-/** Describes one eligible function or method in its declaration-order band. */
+/** Describes one eligible function, function-valued `const` or method in its declaration-order band. */
 export interface Implementation {
   readonly declaration: Declaration;
   readonly function: FunctionImplementation;
@@ -24,11 +26,13 @@ export interface Implementation {
   readonly isStatic: boolean;
 }
 
-/** Connects a local caller to its resolved callee at one call site. */
+type Declaration = TSESTree.FunctionDeclaration | TSESTree.MethodDefinition | TSESTree.VariableDeclarator;
+
+/** Connects a local caller to its resolved callee at the first place that calls or names it. */
 export interface Edge {
   readonly caller: Implementation;
   readonly callee: Implementation;
-  readonly call: TSESTree.CallExpression;
+  readonly call: TSESTree.Node;
 }
 
 /**

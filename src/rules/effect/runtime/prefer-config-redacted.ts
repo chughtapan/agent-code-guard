@@ -6,6 +6,10 @@ import { AST_NODE_TYPES, type TSESTree } from "@typescript-eslint/utils";
 import { createRule } from "../../utils/create-rule.js";
 import { PRINCIPLE_URL } from "../../utils/principles.js";
 
+function looksLikeSecretName(name: string): boolean {
+  return SECRET_NAME_TERMS.some((pattern) => pattern.test(name));
+}
+
 const SECRET_NAME_TERMS = [
   /api[_-]?key/i,
   /secret/i,
@@ -17,10 +21,6 @@ const SECRET_NAME_TERMS = [
   /bearer/i,
   /access[_-]?key/i,
 ];
-
-function looksLikeSecretName(name: string): boolean {
-  return SECRET_NAME_TERMS.some((pattern) => pattern.test(name));
-}
 
 function isConfigStringCall(node: TSESTree.CallExpression): boolean {
   if (node.callee.type !== AST_NODE_TYPES.MemberExpression) {

@@ -35,24 +35,6 @@ const meta = {
   version: packageJson.version,
 };
 
-interface PluginConfig {
-  languageOptions?: TSESLint.FlatConfig.Config["languageOptions"];
-  plugins: Record<string, unknown>;
-  rules: Record<string, TSESLint.Linter.RuleEntry>;
-  settings?: Record<string, unknown>;
-}
-
-interface AgentCodeGuardPlugin {
-  meta: typeof meta;
-  rules: typeof rules;
-  configs: {
-    recommended: PluginConfig;
-    strict: PluginConfig;
-    integrationTests: PluginConfig;
-    documentation: PluginConfig;
-  };
-}
-
 const jsdocLogicalRules = jsdoc.configs["flat/logical-typescript-error"].rules ?? {};
 const jsdocContentsRules = jsdoc.configs["flat/contents-typescript-error"].rules ?? {};
 const jsdocRequirementsRules = jsdoc.configs["flat/requirements-typescript-error"].rules ?? {};
@@ -194,6 +176,13 @@ const typeAwareLanguageOptions: NonNullable<PluginConfig["languageOptions"]> = {
   sourceType: "module",
 };
 
+interface PluginConfig {
+  languageOptions?: TSESLint.FlatConfig.Config["languageOptions"];
+  plugins: Record<string, unknown>;
+  rules: Record<string, TSESLint.Linter.RuleEntry>;
+  settings?: Record<string, unknown>;
+}
+
 const googleRuleEntries: Record<string, TSESLint.Linter.RuleEntry> = {
   ...googleCoreRuleEntries,
   ...googleTypeScriptRuleEntries,
@@ -252,6 +241,17 @@ export const plugin: AgentCodeGuardPlugin = {
     },
   },
 };
+
+interface AgentCodeGuardPlugin {
+  meta: typeof meta;
+  rules: typeof rules;
+  configs: {
+    recommended: PluginConfig;
+    strict: PluginConfig;
+    integrationTests: PluginConfig;
+    documentation: PluginConfig;
+  };
+}
 
 plugin.configs.recommended.plugins["agent-code-guard"] = plugin;
 plugin.configs.strict.plugins["agent-code-guard"] = plugin;

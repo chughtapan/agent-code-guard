@@ -10,14 +10,6 @@ import { PRINCIPLE_URL } from "../../utils/principles.js";
 import { requireServices } from "../../utils/typed-linter/index.js";
 import { EFFECT_TAGGED_TYPE_PATTERN } from "../effect-namespaces.js";
 
-const EQUALITY_OPERATORS = new Set(["==", "===", "!=", "!=="]);
-
-interface TagComparison {
-  readonly tagAccess: TSESTree.Node;
-  readonly receiver: TSESTree.Node;
-  readonly comparedValue: TSESTree.Node;
-}
-
 function reportableTagComparison(node: TSESTree.BinaryExpression): TagComparison | null {
   const comparison = tagComparison(node);
   if (comparison === null) {
@@ -27,6 +19,12 @@ function reportableTagComparison(node: TSESTree.BinaryExpression): TagComparison
     return null;
   }
   return comparison;
+}
+
+interface TagComparison {
+  readonly tagAccess: TSESTree.Node;
+  readonly receiver: TSESTree.Node;
+  readonly comparedValue: TSESTree.Node;
 }
 
 function tagComparison(node: TSESTree.BinaryExpression): TagComparison | null {
@@ -43,6 +41,8 @@ function tagComparison(node: TSESTree.BinaryExpression): TagComparison | null {
   }
   return null;
 }
+
+const EQUALITY_OPERATORS = new Set(["==", "===", "!=", "!=="]);
 
 function resolveStringLiteral(node: TSESTree.Node | null): string | null {
   return resolveStringLiteralValue(node);

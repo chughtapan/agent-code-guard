@@ -4,10 +4,6 @@
 
 import type { TSESLint, TSESTree } from "@typescript-eslint/utils";
 
-interface ScopeLookup {
-  getScope(node: TSESTree.Node): TSESLint.Scope.Scope;
-}
-
 /**
  * Tests whether an identifier resolves to an unshadowed JavaScript global.
  * @param sourceCode The current file's scope manager.
@@ -27,4 +23,8 @@ export function isUnshadowedGlobal(
     scope = scope.upper;
   }
   return true;
+}
+
+interface ScopeLookup {
+  getScope(node: TSESTree.Node): TSESLint.Scope.Scope;
 }

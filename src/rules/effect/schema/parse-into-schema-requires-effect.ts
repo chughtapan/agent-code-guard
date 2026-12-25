@@ -6,15 +6,6 @@ import { AST_NODE_TYPES, type TSESTree } from "@typescript-eslint/utils";
 import { createRule } from "../../utils/create-rule.js";
 import { PRINCIPLE_URL } from "../../utils/principles.js";
 
-const SCHEMA_DECODE_METHODS = new Set([
-  "decodeUnknownSync",
-  "decodeSync",
-  "decodeUnknown",
-  "decode",
-  "decodeUnknownEither",
-  "decodeEither",
-]);
-
 function isSchemaDecodeCall(node: TSESTree.CallExpression): string | null {
   if (node.callee.type !== AST_NODE_TYPES.MemberExpression) {
     return null;
@@ -37,6 +28,15 @@ function isSchemaDecodeCall(node: TSESTree.CallExpression): string | null {
   }
   return callee.property.name;
 }
+
+const SCHEMA_DECODE_METHODS = new Set([
+  "decodeUnknownSync",
+  "decodeSync",
+  "decodeUnknown",
+  "decode",
+  "decodeUnknownEither",
+  "decodeEither",
+]);
 
 function applyCallOnJsonParse(decodeCall: TSESTree.CallExpression): TSESTree.CallExpression | null {
   const parent = decodeCall.parent;
@@ -117,8 +117,6 @@ function isFunctionLike(node: TSESTree.Node): boolean {
   );
 }
 
-const EFFECT_TRY_METHODS = new Set(["try", "tryPromise"]);
-
 function isEffectTryCall(call: TSESTree.CallExpression): boolean {
   const callee = call.callee;
   if (callee.type !== AST_NODE_TYPES.MemberExpression) {
@@ -138,6 +136,8 @@ function isEffectTryCall(call: TSESTree.CallExpression): boolean {
   }
   return EFFECT_TRY_METHODS.has(callee.property.name);
 }
+
+const EFFECT_TRY_METHODS = new Set(["try", "tryPromise"]);
 
 /**
  * Enforces the `parse-into-schema-requires-effect` Agent Code Guard rule.

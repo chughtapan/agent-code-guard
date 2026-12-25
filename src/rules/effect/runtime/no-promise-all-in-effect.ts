@@ -6,8 +6,6 @@ import { AST_NODE_TYPES, type TSESTree } from "@typescript-eslint/utils";
 import { createRule } from "../../utils/create-rule.js";
 import { PRINCIPLE_URL } from "../../utils/principles.js";
 
-const PROMISE_STATICS = new Set(["all", "allSettled", "race", "any"]);
-
 function importsEffect(source: string): boolean {
   return source === "effect" || source.startsWith("@effect/");
 }
@@ -34,6 +32,8 @@ function promiseStaticName(node: TSESTree.CallExpression): string | null {
   }
   return callee.property.name;
 }
+
+const PROMISE_STATICS = new Set(["all", "allSettled", "race", "any"]);
 
 /**
  * Enforces the `no-promise-all-in-effect` Agent Code Guard rule.

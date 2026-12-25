@@ -33,33 +33,36 @@ export function attachmentFor(
     : candidatesFor(sourceCode, declaration);
 }
 
-// eslint-disable-next-line complexity, sonarjs/cyclomatic-complexity -- AST export wrappers require exhaustive unwrapping before finding a declaration.
 function declarationFor(node: TSESTree.Node): TSESTree.Node | undefined {
   let current: TSESTree.Node | undefined = node;
-  while (current !== undefined) {
-    // eslint-disable-next-line @typescript-eslint/switch-exhaustiveness-check -- Only declaration-bearing nodes can attach JSDoc prose.
-    switch (current.type) {
-      case AST_NODE_TYPES.ExportNamedDeclaration:
-      case AST_NODE_TYPES.ExportDefaultDeclaration:
-        current = current.declaration ?? parentOrSelf(current);
-        break;
-      case AST_NODE_TYPES.FunctionDeclaration:
-      case AST_NODE_TYPES.ClassDeclaration:
-      case AST_NODE_TYPES.MethodDefinition:
-      case AST_NODE_TYPES.VariableDeclaration:
-      case AST_NODE_TYPES.TSTypeAliasDeclaration:
-      case AST_NODE_TYPES.TSInterfaceDeclaration:
-        return current;
-      default:
-        current = parentOrSelf(current);
-    }
+  while (current !== undefined && !DOCUMENTED_DECLARATIONS.has(current.type)) {
+    // An export of anything else, such as `export default {}` or an export list, documents no declaration.
+    current = isExportWrapper(current) ? documentedDeclaration(current.declaration) : current.parent ?? undefined;
   }
-  return undefined;
+  return current;
 }
 
-function parentOrSelf(node: TSESTree.Node): TSESTree.Node | undefined {
-  return node.parent ?? undefined;
+function documentedDeclaration(exported: TSESTree.Node | null): TSESTree.Node | undefined {
+  return exported !== null && DOCUMENTED_DECLARATIONS.has(exported.type) ? exported : undefined;
 }
+
+function isExportWrapper(
+  node: TSESTree.Node,
+): node is TSESTree.ExportDefaultDeclaration | TSESTree.ExportNamedDeclaration {
+  return (
+    node.type === AST_NODE_TYPES.ExportNamedDeclaration || node.type === AST_NODE_TYPES.ExportDefaultDeclaration
+  );
+}
+
+// Only declaration-bearing nodes can attach JSDoc prose.
+const DOCUMENTED_DECLARATIONS: ReadonlySet<AST_NODE_TYPES> = new Set([
+  AST_NODE_TYPES.FunctionDeclaration,
+  AST_NODE_TYPES.ClassDeclaration,
+  AST_NODE_TYPES.MethodDefinition,
+  AST_NODE_TYPES.VariableDeclaration,
+  AST_NODE_TYPES.TSTypeAliasDeclaration,
+  AST_NODE_TYPES.TSInterfaceDeclaration,
+]);
 
 function isImmediateLeadingComment(
   sourceCode: TSESLint.SourceCode,

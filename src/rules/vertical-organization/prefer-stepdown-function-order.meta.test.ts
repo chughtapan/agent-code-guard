@@ -19,8 +19,18 @@ test("stepdown rule exposes its exact public metadata", async () => {
       callerMustPrecedeCallee: "{{caller}} must precede its direct local callee {{callee}} in the {{band}} story band.",
       cyclicCallerMustPrecedeCallee: "{{caller}} and {{blocker}} form a declaration cycle that must precede their direct local callee {{callee}} in the {{band}} story band.",
     },
-    schema: [],
     fixable: undefined,
     hasSuggestions: false,
   });
+  expect(rule.meta.schema).toEqual([
+    {
+      type: "object",
+      properties: {
+        functionWrappers: { type: "array", items: { type: "string", minLength: 1 }, uniqueItems: true },
+        deferredCallbacks: { type: "array", items: { type: "string", minLength: 1 }, uniqueItems: true },
+        lazyBodies: { type: "boolean" },
+      },
+      additionalProperties: false,
+    },
+  ]);
 });

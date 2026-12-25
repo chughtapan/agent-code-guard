@@ -6,22 +6,16 @@ import { AST_NODE_TYPES, type TSESTree } from "@typescript-eslint/utils";
 import { createRule } from "../../utils/create-rule.js";
 import { PRINCIPLE_URL } from "../../utils/principles.js";
 
+function isBootFile(filename: string): boolean {
+  return BOOT_FILE_PATTERNS.some((pattern) => pattern.test(filename));
+}
+
 const BOOT_FILE_PATTERNS = [
   /(^|[\\/])bin[\\/]/,
   /(^|[\\/])cli[\\/]/,
   /(^|[\\/])(main|cli|index|bootstrap|server)\.[cm]?[jt]sx?$/,
   /\.config\.[cm]?[jt]sx?$/,
 ];
-
-const LOGGER_CONFIG_METHODS = new Set([
-  "withMinimumLogLevel",
-  "withConsoleLog",
-  "withConsoleError",
-]);
-
-function isBootFile(filename: string): boolean {
-  return BOOT_FILE_PATTERNS.some((pattern) => pattern.test(filename));
-}
 
 function loggerConfigCall(node: TSESTree.CallExpression): string | null {
   if (node.callee.type !== AST_NODE_TYPES.MemberExpression) {
@@ -45,6 +39,12 @@ function loggerConfigCall(node: TSESTree.CallExpression): string | null {
   }
   return callee.property.name;
 }
+
+const LOGGER_CONFIG_METHODS = new Set([
+  "withMinimumLogLevel",
+  "withConsoleLog",
+  "withConsoleError",
+]);
 
 /**
  * Enforces the `logger-config-at-boot` Agent Code Guard rule.

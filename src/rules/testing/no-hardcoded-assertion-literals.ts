@@ -19,12 +19,6 @@ const ASSERT_MEMBER_MATCHERS = new Set(["equal", "strictEqual", "deepEqual"]);
 
 const TOP_LEVEL_ASSERT_FNS = new Set(["assertEquals", "assertEqual"]);
 
-// Numeric boundary values that carry no domain meaning
-const BOUNDARY_NUMBERS = new Set([-1, 0, 1, 2]);
-
-type Options = [{ allowShorterThan?: number }];
-type MessageIds = "hardcodedLiteral";
-
 function flaggedRepr(arg: TSESTree.Node, minLen: number): string | null {
   const str = resolveStringLiteralValue(arg);
   if (str !== null) {
@@ -37,15 +31,8 @@ function flaggedRepr(arg: TSESTree.Node, minLen: number): string | null {
   return BOUNDARY_NUMBERS.has(num) ? null : String(num);
 }
 
-type AssertionArgumentReader = (
-  node: TSESTree.CallExpression,
-) => TSESTree.CallExpressionArgument | null | undefined;
-
-const ASSERTION_ARGUMENT_READERS: readonly AssertionArgumentReader[] = [
-  firstArgMatcherArgument,
-  assertMemberMatcherArgument,
-  topLevelAssertArgument,
-];
+// Numeric boundary values that carry no domain meaning
+const BOUNDARY_NUMBERS = new Set([-1, 0, 1, 2]);
 
 function firstArgMatcherArgument(
   node: TSESTree.CallExpression,
@@ -80,6 +67,16 @@ function assertionArgument(node: TSESTree.CallExpression): TSESTree.CallExpressi
   }
   return null;
 }
+
+const ASSERTION_ARGUMENT_READERS: readonly AssertionArgumentReader[] = [
+  firstArgMatcherArgument,
+  assertMemberMatcherArgument,
+  topLevelAssertArgument,
+];
+
+type AssertionArgumentReader = (
+  node: TSESTree.CallExpression,
+) => TSESTree.CallExpressionArgument | null | undefined;
 
 function memberPropertyName(node: TSESTree.CallExpression["callee"]): string | null {
   return node.type === AST_NODE_TYPES.MemberExpression ? getStaticMemberPropertyName(node) : null;
@@ -165,3 +162,6 @@ export const noHardcodedAssertionLiterals = createRule<Options, MessageIds>({
     };
   },
 });
+
+type Options = [{ allowShorterThan?: number }];
+type MessageIds = "hardcodedLiteral";

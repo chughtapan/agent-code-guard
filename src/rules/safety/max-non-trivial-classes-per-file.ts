@@ -7,8 +7,6 @@ import { AST_NODE_TYPES, type TSESTree } from "@typescript-eslint/utils";
 import { createRule } from "../utils/create-rule.js";
 import { PRINCIPLE_URL } from "../utils/principles.js";
 
-type Options = readonly [{ readonly max?: number; readonly factories?: readonly string[] }?];
-
 const DEFAULT_MAX = 1;
 
 // Default exemption list covers Effect's tag-class factories. Override
@@ -123,3 +121,5 @@ export const maxNonTrivialClassesPerFile = createRule<Options, "tooMany">({
     };
   },
 });
+
+type Options = readonly [{ readonly max?: number; readonly factories?: readonly string[] }?];

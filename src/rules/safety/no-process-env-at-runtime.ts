@@ -8,16 +8,16 @@ import { getStaticStringKey } from "../utils/ast-refinement/index.js";
 import { createRule } from "../utils/create-rule.js";
 import { PRINCIPLE_URL } from "../utils/principles.js";
 
-interface ScopeLookup {
-  getScope(node: TSESTree.Node): TSESLint.Scope.Scope;
-}
-
 function isProcessEnvAccess(sourceCode: ScopeLookup, node: TSESTree.MemberExpression): boolean {
   return (
     node.object.type === AST_NODE_TYPES.Identifier &&
     isProcessReference(sourceCode, node.object) &&
     getStaticStringKey(node.property, node.computed) === "env"
   );
+}
+
+interface ScopeLookup {
+  getScope(node: TSESTree.Node): TSESLint.Scope.Scope;
 }
 
 function isProcessReference(sourceCode: ScopeLookup, identifier: TSESTree.Identifier): boolean {

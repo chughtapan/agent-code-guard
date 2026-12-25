@@ -6,16 +6,6 @@ import { AST_NODE_TYPES, type TSESTree } from "@typescript-eslint/utils";
 import { createRule } from "../../utils/create-rule.js";
 import { PRINCIPLE_URL } from "../../utils/principles.js";
 
-const LOG_METHODS = new Set([
-  "log",
-  "logDebug",
-  "logInfo",
-  "logWarning",
-  "logError",
-  "logFatal",
-  "logTrace",
-]);
-
 function effectLogCall(node: TSESTree.CallExpression): string | null {
   if (node.callee.type !== AST_NODE_TYPES.MemberExpression) {
     return null;
@@ -38,6 +28,16 @@ function effectLogCall(node: TSESTree.CallExpression): string | null {
   }
   return callee.property.name;
 }
+
+const LOG_METHODS = new Set([
+  "log",
+  "logDebug",
+  "logInfo",
+  "logWarning",
+  "logError",
+  "logFatal",
+  "logTrace",
+]);
 
 function isObjectLiteralArgument(arg: TSESTree.CallExpressionArgument): boolean {
   return arg.type === AST_NODE_TYPES.ObjectExpression;

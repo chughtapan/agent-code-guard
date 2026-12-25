@@ -69,14 +69,6 @@ function firedRuleIds(
   );
 }
 
-interface SeedFailureInput {
-  readonly ruleId: string;
-  readonly code: string;
-  readonly allMessages: Parameters<typeof messageDetails>[0];
-  readonly ownFired: boolean;
-  readonly unexpected: readonly string[];
-}
-
 function seedFailureMessage(input: SeedFailureInput): string {
   return (
     `Mutation broke expectations for ${input.ruleId}:\n` +
@@ -85,4 +77,12 @@ function seedFailureMessage(input: SeedFailureInput): string {
     `--- unexpected: ${input.unexpected.join(", ") || "(none)"} ---\n` +
     `--- all reports ---\n${messageDetails(input.allMessages)}`
   );
+}
+
+interface SeedFailureInput {
+  readonly ruleId: string;
+  readonly code: string;
+  readonly allMessages: Parameters<typeof messageDetails>[0];
+  readonly ownFired: boolean;
+  readonly unexpected: readonly string[];
 }

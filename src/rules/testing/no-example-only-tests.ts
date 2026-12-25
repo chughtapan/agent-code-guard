@@ -9,33 +9,6 @@ import { createRule } from "../utils/create-rule.js";
 import { isTestFile } from "../utils/is-test-file.js";
 import { PRINCIPLE_URL } from "../utils/principles.js";
 
-type MessageIds = "exampleOnly";
-type Options = [
-  {
-    readonly minExamplesBeforeWarning?: number;
-    readonly testFunctionNames?: readonly string[];
-    readonly describeFunctionNames?: readonly string[];
-    readonly propertyCallNames?: readonly string[];
-    readonly ignoreFilenamePatterns?: readonly string[];
-    readonly regressionOnlyCommentPattern?: string;
-  },
-];
-
-interface NormalizedOptions {
-  readonly minExamplesBeforeWarning: number;
-  readonly testFunctionNames: ReadonlySet<string>;
-  readonly describeFunctionNames: ReadonlySet<string>;
-  readonly propertyCallNames: ReadonlySet<string>;
-  readonly ignoreFilenamePatterns: readonly RegExp[];
-  readonly regressionOnlyCommentPattern: RegExp;
-}
-
-interface SuiteScope {
-  readonly owner: TSESTree.Node;
-  readonly examples: TSESTree.CallExpression[];
-  hasProperty: boolean;
-}
-
 const DEFAULT_IGNORED_FILENAMES = [
   String.raw`[\\/]e2e[\\/]`,
   String.raw`\.e2e\.[cm]?[jt]sx?$`,
@@ -118,6 +91,24 @@ export const noExampleOnlyTests = createRule<Options, MessageIds>({
   },
 });
 
+type MessageIds = "exampleOnly";
+type Options = [
+  {
+    readonly minExamplesBeforeWarning?: number;
+    readonly testFunctionNames?: readonly string[];
+    readonly describeFunctionNames?: readonly string[];
+    readonly propertyCallNames?: readonly string[];
+    readonly ignoreFilenamePatterns?: readonly string[];
+    readonly regressionOnlyCommentPattern?: string;
+  },
+];
+
+interface SuiteScope {
+  readonly owner: TSESTree.Node;
+  readonly examples: TSESTree.CallExpression[];
+  hasProperty: boolean;
+}
+
 function normalizeOptions(rawOptions: Options[number]): NormalizedOptions {
   return {
     minExamplesBeforeWarning: rawOptions.minExamplesBeforeWarning ?? 4,
@@ -133,6 +124,15 @@ function normalizeOptions(rawOptions: Options[number]): NormalizedOptions {
       rawOptions.regressionOnlyCommentPattern ?? "@agent-code-guard/regression-only:",
     ),
   };
+}
+
+interface NormalizedOptions {
+  readonly minExamplesBeforeWarning: number;
+  readonly testFunctionNames: ReadonlySet<string>;
+  readonly describeFunctionNames: ReadonlySet<string>;
+  readonly propertyCallNames: ReadonlySet<string>;
+  readonly ignoreFilenamePatterns: readonly RegExp[];
+  readonly regressionOnlyCommentPattern: RegExp;
 }
 
 function isDescribeCall(node: TSESTree.CallExpression, options: NormalizedOptions): boolean {

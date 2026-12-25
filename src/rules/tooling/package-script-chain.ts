@@ -2,24 +2,6 @@
  * @file Safely resolves package-script chains to concrete executable commands.
  */
 
-const COMMAND_SEPARATOR_PATTERN = /&&/;
-const PACKAGE_RUNNERS: ReadonlySet<string> = new Set(["bun", "npm", "pnpm", "yarn"]);
-const STANDALONE_RUNNERS: ReadonlySet<string> = new Set(["bunx", "npx"]);
-const UNSAFE_SHELL_OPERATOR_PATTERN = /(?:\|\||[;|]|(?<!&)&(?!&)|[$`#]|\r|\n)/;
-const SHELL_WORD_PATTERN = /"[^"]*"|'[^']*'|[^\s]+/gu;
-
-interface ReferencedScript {
-  readonly forwardedArguments: readonly string[];
-  readonly name: string;
-}
-
-type DirectCommandMatcher = (tokens: readonly string[]) => boolean;
-
-interface ScriptTrace {
-  readonly directCommandMatches: DirectCommandMatcher;
-  readonly scripts: Readonly<Record<string, string>>;
-}
-
 /**
  * Finds an exact executable token across supported package-runner forms.
  * @param tokens Parsed shell tokens.
@@ -57,6 +39,13 @@ export function packageScriptsRunCommand(
   return scriptNames.some((name) => scriptMatches(trace, name, new Set()));
 }
 
+type DirectCommandMatcher = (tokens: readonly string[]) => boolean;
+
+interface ScriptTrace {
+  readonly directCommandMatches: DirectCommandMatcher;
+  readonly scripts: Readonly<Record<string, string>>;
+}
+
 function stringScripts(value: Readonly<Record<string, unknown>>): Readonly<Record<string, string>> {
   return Object.fromEntries(
     Object.entries(value).filter(
@@ -89,36 +78,6 @@ function commandMatches(
     );
 }
 
-function normalizedShellWord(word: string): string | null {
-  const quote = word[0];
-  if ((quote === "'" || quote === '"') && word.at(-1) === quote) {
-    return word.slice(1, -1);
-  }
-  return /['"\\]/u.test(word) ? null : word;
-}
-
-function commandTokens(command: string): readonly string[] | null {
-  const words = command.trim().match(SHELL_WORD_PATTERN) ?? [];
-  const tokens = words.map(normalizedShellWord);
-  if (tokens.some((token) => token === null)) {
-    return null;
-  }
-  return tokens.filter((token): token is string => token !== null);
-}
-
-function referencedScript(tokens: readonly string[]): ReferencedScript | null {
-  const runner = tokens[0] ?? "";
-  if (!PACKAGE_RUNNERS.has(runner) || tokens[1] !== "run") {
-    return null;
-  }
-  const name = tokens[2];
-  if (name === undefined) {
-    return null;
-  }
-  const argumentStart = tokens[3] === "--" ? 4 : 3;
-  return { forwardedArguments: tokens.slice(argumentStart), name };
-}
-
 function scriptMatches(
   trace: ScriptTrace,
   scriptName: string,
@@ -143,6 +102,49 @@ function scriptMatches(
   );
 }
 
+function referencedScript(tokens: readonly string[]): ReferencedScript | null {
+  const runner = tokens[0] ?? "";
+  if (!PACKAGE_RUNNERS.has(runner) || tokens[1] !== "run") {
+    return null;
+  }
+  const name = tokens[2];
+  if (name === undefined) {
+    return null;
+  }
+  const argumentStart = tokens[3] === "--" ? 4 : 3;
+  return { forwardedArguments: tokens.slice(argumentStart), name };
+}
+
+const PACKAGE_RUNNERS: ReadonlySet<string> = new Set(["bun", "npm", "pnpm", "yarn"]);
+
+interface ReferencedScript {
+  readonly forwardedArguments: readonly string[];
+  readonly name: string;
+}
+
+function commandTokens(command: string): readonly string[] | null {
+  const words = command.trim().match(SHELL_WORD_PATTERN) ?? [];
+  const tokens = words.map(normalizedShellWord);
+  if (tokens.some((token) => token === null)) {
+    return null;
+  }
+  return tokens.filter((token): token is string => token !== null);
+}
+
+const SHELL_WORD_PATTERN = /"[^"]*"|'[^']*'|[^\s]+/gu;
+
+function normalizedShellWord(word: string): string | null {
+  const quote = word[0];
+  if ((quote === "'" || quote === '"') && word.at(-1) === quote) {
+    return word.slice(1, -1);
+  }
+  return /['"\\]/u.test(word) ? null : word;
+}
+
+const COMMAND_SEPARATOR_PATTERN = /&&/;
+
+const UNSAFE_SHELL_OPERATOR_PATTERN = /(?:\|\||[;|]|(?<!&)&(?!&)|[$`#]|\r|\n)/;
+
 /**
  * Finds the binary token in a direct command without trusting arbitrary paths
  * whose basename happens to match.
@@ -164,6 +166,8 @@ function standaloneRunnerIndex(
   const standaloneRunner = STANDALONE_RUNNERS.has(tokens[0] ?? "");
   return standaloneRunner && binaryNames.has(tokens[1] ?? "") ? 1 : null;
 }
+
+const STANDALONE_RUNNERS: ReadonlySet<string> = new Set(["bunx", "npx"]);
 
 function packageExecIndex(
   tokens: readonly string[],

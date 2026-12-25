@@ -6,8 +6,6 @@
 import { AST_NODE_TYPES, type TSESTree } from "@typescript-eslint/utils";
 import { getStaticStringKey, resolveStringLiteralValue } from "../../utils/ast-refinement/index.js";
 
-type SurfaceKind = "type" | "interface" | "class" | "object" | "function";
-
 /** Normalized facts collected from one declaration surface. */
 export interface Surface {
   readonly kind: SurfaceKind;
@@ -19,15 +17,7 @@ export interface Surface {
   readonly hasTagKey: boolean;
 }
 
-interface MutableSurface {
-  kind: SurfaceKind;
-  node: TSESTree.Node;
-  displayName: string | null;
-  keys: Set<string>;
-  stringLiterals: Set<string>;
-  booleanLiterals: Set<"true" | "false">;
-  hasTagKey: boolean;
-}
+type SurfaceKind = "type" | "interface" | "class" | "object" | "function";
 
 /**
  * Reads the manual-algebra surface represented by a supported declaration.
@@ -201,6 +191,16 @@ function addTypeNode(surface: MutableSurface, node: TSESTree.TypeNode): void {
   }
 }
 
+interface MutableSurface {
+  kind: SurfaceKind;
+  node: TSESTree.Node;
+  displayName: string | null;
+  keys: Set<string>;
+  stringLiterals: Set<string>;
+  booleanLiterals: Set<"true" | "false">;
+  hasTagKey: boolean;
+}
+
 function addTypeElement(surface: MutableSurface, member: TSESTree.TypeElement): void {
   if (member.type === AST_NODE_TYPES.TSPropertySignature) {
     addKey(surface, member.key, member.computed);
@@ -271,8 +271,6 @@ function addFunctionBody(
   });
 }
 
-const NAMESPACE_QUALIFIER = /^\p{Lu}/u;
-
 /**
  * Whether `node` reads a member off a namespace-style qualifier, as in `Option.some(x)`.
  *
@@ -292,6 +290,8 @@ function isNamespaceQualifiedRead(node: TSESTree.MemberExpression): boolean {
   return node.object.type === AST_NODE_TYPES.Identifier &&
     NAMESPACE_QUALIFIER.test(node.object.name);
 }
+
+const NAMESPACE_QUALIFIER = /^\p{Lu}/u;
 
 function walkNodeValue(value: unknown, visit: (node: TSESTree.Node) => void): void {
   if (Array.isArray(value)) {

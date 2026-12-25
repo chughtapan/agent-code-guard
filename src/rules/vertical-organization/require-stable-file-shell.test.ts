@@ -244,13 +244,20 @@ ruleTester.run("require-stable-file-shell", rule, {
 it("publishes the immutable, non-fixing shell-rule contract", () => {
   expect(rule.meta).toMatchObject({
     type: "problem",
-    schema: [],
+    schema: [
+      {
+        type: "object",
+        properties: { entryLink: { type: "string", enum: ["off", "exported"], default: "off" } },
+        additionalProperties: false,
+      },
+    ],
     fixable: undefined,
     hasSuggestions: false,
     messages: {
       missingCanonicalFileOverview: "File requires exactly one canonical JSDoc @file overview.",
       multipleCanonicalFileOverviews: "File contains more than one canonical JSDoc @file overview.",
       duplicateFileTag: "A canonical JSDoc overview contains more than one @file tag.",
+      fileOverviewMissingEntryLink: "The @file overview must say where to start reading with an inline {@link Name} to a declaration this file exports.",
       disallowedPreamble: "Only a byte-zero hashbang and SPDX/copyright comments may precede the @file overview.",
       contentBeforeFileOverview: "Code or an import appears before the canonical @file overview.",
       importShellInterrupted: "Import declarations must form one contiguous shell after the overview preamble.",
@@ -270,11 +277,17 @@ it("evaluates shell metadata after a fresh module load", async () => {
     meta: {
       type: "problem",
       docs: { description: "Requires one canonical @file overview and reasoned hard partitions around bare side-effect imports." },
-      schema: [],
+      schema: [
+        {
+          type: "object",
+          properties: { entryLink: { type: "string", enum: ["off", "exported"], default: "off" } },
+          additionalProperties: false,
+        },
+      ],
       fixable: undefined,
       hasSuggestions: false,
     },
-    defaultOptions: [],
+    defaultOptions: [{ entryLink: "off" }],
   });
   expect(freshRule.meta.docs.url).toBeTypeOf("string");
   expect(freshRule.meta.messages).toEqual(rule.meta.messages);

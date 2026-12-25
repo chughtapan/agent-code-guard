@@ -10,17 +10,8 @@ import { plugin } from "../../index.js";
 
 /** Rule identifiers enabled by the public recommended preset. */
 export const RECOMMENDED_RULE_IDS = Object.keys(plugin.configs.recommended.rules);
-const parser: Linter.Parser = tsParser;
 /** Shared in-memory ESLint instance for rule-correctness properties. */
 export const linter = new Linter();
-const FIXTURE_OVERVIEW = "/**\n * @file Generated source under rule-correctness property runs.\n */\n\n";
-
-const CUSTOM_RECOMMENDED_RULES = Object.fromEntries(
-  Object.entries(plugin.configs.recommended.rules).filter(([ruleId]) =>
-    ruleId.startsWith("agent-code-guard/"),
-  ),
-);
-
 const RESERVED = new Set([
   "async",
   "await",
@@ -128,6 +119,14 @@ export function lintAll(
   });
 }
 
+const FIXTURE_OVERVIEW = "/**\n * @file Generated source under rule-correctness property runs.\n */\n\n";
+
+const CUSTOM_RECOMMENDED_RULES = Object.fromEntries(
+  Object.entries(plugin.configs.recommended.rules).filter(([ruleId]) =>
+    ruleId.startsWith("agent-code-guard/"),
+  ),
+);
+
 /**
  * Runs one named rule against one source string.
  * @param code The source text to lint.
@@ -175,6 +174,8 @@ export function baseConfig(rules: Linter.RulesRecord): Linter.Config {
   };
 }
 
+const parser: Linter.Parser = tsParser;
+
 /**
  * Returns whether TypeScript can parse and transpile the supplied source.
  * @param code The source text to parse.
@@ -219,6 +220,15 @@ export function messageDetails(messages: readonly Linter.LintMessage[]): string 
 export const FIXABLE_RULE_IDS = Object.entries(plugin.rules)
   .filter(([, rule]) => rule.meta.fixable)
   .map(([name]) => `agent-code-guard/${name}`);
+
+/**
+ * Returns the identifier that mutation properties may safely rename.
+ * @param ruleId The fully qualified rule identifier.
+ * @returns The identifier selected for rename mutation.
+ */
+export function seedIdent(ruleId: string): string {
+  return IDENTS_BY_SEED[ruleId] ?? "";
+}
 
 const IDENTS_BY_SEED: Record<string, string> = {
   "agent-code-guard/async-keyword": "foo",
@@ -266,15 +276,6 @@ const IDENTS_BY_SEED: Record<string, string> = {
   "agent-code-guard/no-coverage-threshold-gate": "",
   "agent-code-guard/no-hardcoded-assertion-literals": "result",
 };
-
-/**
- * Returns the identifier that mutation properties may safely rename.
- * @param ruleId The fully qualified rule identifier.
- * @returns The identifier selected for rename mutation.
- */
-export function seedIdent(ruleId: string): string {
-  return IDENTS_BY_SEED[ruleId] ?? "";
-}
 
 function literalArbForType(typeName: string): fc.Arbitrary<string> {
   if (typeName === "number") {

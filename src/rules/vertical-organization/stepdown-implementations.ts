@@ -1,17 +1,12 @@
 /**
- * @file Indexes eligible top-level functions and undecorated class methods into
- * exported/internal and visibility bands for narrative-order analysis.
+ * @file Indexes eligible top-level functions, function-valued `const`
+ * declarations and undecorated class methods into exported/internal and
+ * visibility bands for narrative-order analysis.
  */
 
 import { AST_NODE_TYPES, type TSESTree } from "@typescript-eslint/utils";
-import type { Container, Implementation } from "./stepdown-model.js";
-
-const EXPORTED_BAND = 0;
-const INTERNAL_BAND = 1;
-const CONSTRUCTOR_BAND = 0;
-const PUBLIC_BAND = 1;
-const PRIVATE_BAND = 2;
-const DOT_ADDRESSABLE_NAME = /^[A-Za-z_$][A-Za-z0-9_$]*$/u;
+import type { Container, FunctionImplementation, Implementation } from "./stepdown-model.js";
+import { constFunction } from "./declaration-vertices.js";
 
 /**
  * Collects the top-level functions and eligible class methods ordered within
@@ -19,15 +14,22 @@ const DOT_ADDRESSABLE_NAME = /^[A-Za-z_$][A-Za-z0-9_$]*$/u;
  *
  * @param program Parsed source-file program.
  * @param classBodies Class bodies encountered in the source file.
+ * @param functionWrappers Dotted names of calls whose first argument is the
+ * function a `const` is bound to, such as `Effect.fn`.
  * @returns Indexed implementations from the program and its classes.
  */
 export function collectImplementations(
   program: TSESTree.Program,
   classBodies: readonly TSESTree.ClassBody[],
+  functionWrappers: ReadonlySet<string> = NO_WRAPPERS,
 ): readonly Implementation[] {
-  const topLevel = collectTopLevelImplementations(program);
-  return [...topLevel, ...classBodies.flatMap(collectClassImplementations)];
+  return [
+    ...collectTopLevelImplementations(program, functionWrappers),
+    ...classBodies.flatMap(collectClassImplementations),
+  ];
 }
+
+const NO_WRAPPERS: ReadonlySet<string> = new Set();
 
 /**
  * Groups implementations by their program or class-body container.
@@ -57,77 +59,92 @@ export function groupByContainer(
  * @returns Named declaration node when available.
  */
 export function diagnosticDeclaration(implementation: Implementation): TSESTree.Node {
-  if (implementation.declaration.type === AST_NODE_TYPES.FunctionDeclaration) {
-    return implementation.declaration.id ?? implementation.declaration;
+  const { declaration } = implementation;
+  if (declaration.type === AST_NODE_TYPES.MethodDefinition) {
+    return declaration.key;
   }
-  return implementation.declaration.key;
+  return declaration.id ?? declaration;
 }
 
-function collectTopLevelImplementations(program: TSESTree.Program): readonly Implementation[] {
+function collectTopLevelImplementations(
+  program: TSESTree.Program,
+  functionWrappers: ReadonlySet<string>,
+): readonly Implementation[] {
   const exportedNames = exportedLocalNames(program);
   const candidates = program.body
-    .flatMap(functionDeclarationsInStatement)
-    .map((declaration) => topLevelImplementation(declaration, program, exportedNames));
+    .flatMap((statement) => functionsInStatement(statement, functionWrappers))
+    .map((declared) => topLevelImplementation(declared, program, exportedNames));
   return assignIndexes(candidates);
 }
 
 function topLevelImplementation(
-  declaration: TSESTree.FunctionDeclaration,
+  declared: TopLevelFunction,
   program: TSESTree.Program,
   exportedNames: ReadonlySet<string>,
 ): Omit<Implementation, "index"> {
-  const exported = isExportedImplementation(declaration, exportedNames);
+  const exported = isExportedImplementation(declared, exportedNames);
   return {
-    declaration,
-    function: declaration,
+    declaration: declared.declaration,
+    function: declared.function,
     container: program,
     band: exported ? EXPORTED_BAND : INTERNAL_BAND,
     bandName: exported ? "exported" : "internal",
-    label: declaration.id?.name ?? "default export",
-    callableName: declaration.id?.name ?? null,
+    label: declared.name ?? "default export",
+    callableName: declared.name,
     isStatic: false,
   };
 }
 
-function isExportedImplementation(
-  declaration: TSESTree.FunctionDeclaration,
-  exportedNames: ReadonlySet<string>,
-): boolean {
-  if (isDirectlyExported(declaration)) {
-    return true;
-  }
-  const name = declaration.id?.name;
-  return name !== undefined && exportedNames.has(name);
+interface TopLevelFunction {
+  readonly declaration: TSESTree.FunctionDeclaration | TSESTree.VariableDeclarator;
+  readonly function: FunctionImplementation;
+  readonly name: string | null;
 }
 
-function functionDeclarationsInStatement(
-  statement: TSESTree.ProgramStatement,
-): readonly TSESTree.FunctionDeclaration[] {
-  if (statement.type === AST_NODE_TYPES.FunctionDeclaration) {
-    return [statement];
-  }
-  if (isFunctionExportDeclaration(statement)) {
-    return [statement.declaration];
-  }
-  return [];
+const EXPORTED_BAND = 0;
+const INTERNAL_BAND = 1;
+
+function isExportedImplementation(declared: TopLevelFunction, exportedNames: ReadonlySet<string>): boolean {
+  return isDirectlyExported(declared.declaration) || (declared.name !== null && exportedNames.has(declared.name));
 }
 
-function isFunctionExportDeclaration(
+function functionsInStatement(
   statement: TSESTree.ProgramStatement,
-): statement is (TSESTree.ExportNamedDeclaration | TSESTree.ExportDefaultDeclaration) & {
-  readonly declaration: TSESTree.FunctionDeclaration;
-} {
+  wrappers: ReadonlySet<string>,
+): readonly TopLevelFunction[] {
+  const declared = isExportDeclaration(statement) ? statement.declaration : statement;
+  if (declared?.type === AST_NODE_TYPES.FunctionDeclaration) {
+    return [{ declaration: declared, function: declared, name: declared.id?.name ?? null }];
+  }
+  return declared?.type === AST_NODE_TYPES.VariableDeclaration
+    ? declared.declarations.flatMap((declarator) => constFunctionIn(declarator, wrappers))
+    : [];
+}
+
+function constFunctionIn(
+  declarator: TSESTree.VariableDeclarator,
+  wrappers: ReadonlySet<string>,
+): readonly TopLevelFunction[] {
+  const bound = constFunction(declarator, wrappers);
+  return bound === null || declarator.id.type !== AST_NODE_TYPES.Identifier
+    ? []
+    : [{ declaration: declarator, function: bound, name: declarator.id.name }];
+}
+
+function isExportDeclaration(
+  statement: TSESTree.ProgramStatement,
+): statement is TSESTree.ExportDefaultDeclaration | TSESTree.ExportNamedDeclaration {
   return (
-    (statement.type === AST_NODE_TYPES.ExportNamedDeclaration ||
-      statement.type === AST_NODE_TYPES.ExportDefaultDeclaration) &&
-    statement.declaration?.type === AST_NODE_TYPES.FunctionDeclaration
+    statement.type === AST_NODE_TYPES.ExportNamedDeclaration ||
+    statement.type === AST_NODE_TYPES.ExportDefaultDeclaration
   );
 }
 
-function isDirectlyExported(declaration: TSESTree.FunctionDeclaration): boolean {
+function isDirectlyExported(declaration: TopLevelFunction["declaration"]): boolean {
+  const statement = declaration.type === AST_NODE_TYPES.VariableDeclarator ? declaration.parent.parent : declaration.parent;
   return (
-    declaration.parent.type === AST_NODE_TYPES.ExportNamedDeclaration ||
-    declaration.parent.type === AST_NODE_TYPES.ExportDefaultDeclaration
+    statement.type === AST_NODE_TYPES.ExportNamedDeclaration ||
+    statement.type === AST_NODE_TYPES.ExportDefaultDeclaration
   );
 }
 
@@ -209,6 +226,10 @@ function methodBand(member: TSESTree.MethodDefinition): number {
   return PUBLIC_BAND;
 }
 
+const CONSTRUCTOR_BAND = 0;
+const PUBLIC_BAND = 1;
+const PRIVATE_BAND = 2;
+
 function classBandName(band: number): string {
   if (band === CONSTRUCTOR_BAND) {
     return "constructor";
@@ -231,6 +252,8 @@ function methodName(member: TSESTree.MethodDefinition): string | null {
   }
   return null;
 }
+
+const DOT_ADDRESSABLE_NAME = /^[A-Za-z_$][A-Za-z0-9_$]*$/u;
 
 function methodLabel(member: TSESTree.MethodDefinition, name: string | null): string {
   if (member.kind === "constructor") {

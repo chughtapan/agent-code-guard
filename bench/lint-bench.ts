@@ -7,48 +7,6 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const HERE = path.dirname(fileURLToPath(import.meta.url));
-const REPO_ROOT = path.resolve(HERE, "..");
-const FIXTURES_ROOT = path.join(HERE, "fixtures");
-const BASELINE_PATH = path.join(HERE, "baselines/baseline.json");
-const TSX_BIN = path.join(REPO_ROOT, "node_modules/.bin/tsx");
-// eslint-disable-next-line agent-code-guard/no-process-env-at-runtime -- Boundary read: lint-one subprocesses must inherit this process's environment, and there is no config layer between a CLI benchmark and spawnSync.
-const PARENT_ENV = process.env;
-
-interface Target {
-  readonly name: string;
-  readonly cwd: string;
-  readonly patterns: string;
-}
-
-interface BenchOptions {
-  readonly subprocesses: number;
-  readonly repeats: number;
-  readonly writeBaseline: boolean;
-  readonly only: string | null;
-}
-
-interface SubprocessResult {
-  readonly coldMs: number;
-  readonly warmMs: readonly number[];
-  readonly diagnostics: number;
-  readonly diagnosticsHash: string;
-  readonly peakRssBytes: number;
-}
-
-interface TargetResult {
-  readonly target: string;
-  readonly coldMsMedian: number;
-  readonly coldMsMin: number;
-  readonly coldMsMax: number;
-  readonly warmMsMedian: number;
-  readonly warmMsMin: number;
-  readonly warmMsMax: number;
-  readonly diagnostics: number;
-  readonly diagnosticsHash: string;
-  readonly peakRssMB: number;
-}
-
 function main(): void {
   const opts = parseOptions(process.argv.slice(2));
   const targets = collectTargets(opts.only);
@@ -81,6 +39,23 @@ function main(): void {
   }
 }
 
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+
+const REPO_ROOT = path.resolve(HERE, "..");
+
+interface TargetResult {
+  readonly target: string;
+  readonly coldMsMedian: number;
+  readonly coldMsMin: number;
+  readonly coldMsMax: number;
+  readonly warmMsMedian: number;
+  readonly warmMsMin: number;
+  readonly warmMsMax: number;
+  readonly diagnostics: number;
+  readonly diagnosticsHash: string;
+  readonly peakRssMB: number;
+}
+
 function parseOptions(argv: readonly string[]): BenchOptions {
   let subprocesses = 3;
   let repeats = 4;
@@ -108,6 +83,13 @@ function parseOptions(argv: readonly string[]): BenchOptions {
   return { subprocesses, repeats, writeBaseline, only };
 }
 
+interface BenchOptions {
+  readonly subprocesses: number;
+  readonly repeats: number;
+  readonly writeBaseline: boolean;
+  readonly only: string | null;
+}
+
 function parseCount(flag: string, value: string): number {
   const count = Number(value);
   if (!Number.isInteger(count)) {
@@ -127,6 +109,14 @@ function collectTargets(only: string | null): Target[] {
   }
   all.push({ name: "self", cwd: REPO_ROOT, patterns: "src/**/*.ts" });
   return only === null ? all : all.filter((t) => t.name === only);
+}
+
+const FIXTURES_ROOT = path.join(HERE, "fixtures");
+
+interface Target {
+  readonly name: string;
+  readonly cwd: string;
+  readonly patterns: string;
 }
 
 function benchTarget(target: Target, opts: BenchOptions): TargetResult {
@@ -188,6 +178,18 @@ function runOnce(target: Target, repeats: number): SubprocessResult {
   return toSubprocessResult(parsed);
 }
 
+const TSX_BIN = path.join(REPO_ROOT, "node_modules/.bin/tsx");
+// eslint-disable-next-line agent-code-guard/no-process-env-at-runtime -- Boundary read: lint-one subprocesses must inherit this process's environment, and there is no config layer between a CLI benchmark and spawnSync.
+const PARENT_ENV = process.env;
+
+interface SubprocessResult {
+  readonly coldMs: number;
+  readonly warmMs: readonly number[];
+  readonly diagnostics: number;
+  readonly diagnosticsHash: string;
+  readonly peakRssBytes: number;
+}
+
 function median(values: readonly number[]): number {
   const sorted = [...values].sort((a, b) => a - b);
   const mid = Math.floor(sorted.length / 2);
@@ -244,6 +246,8 @@ function loadBaseline(): readonly TargetResult[] | null {
   }
   return rows.map(toTargetResult);
 }
+
+const BASELINE_PATH = path.join(HERE, "baselines/baseline.json");
 
 function writeBaseline(results: readonly TargetResult[]): void {
   fs.mkdirSync(path.dirname(BASELINE_PATH), { recursive: true });

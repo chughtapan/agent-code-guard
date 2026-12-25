@@ -49,6 +49,19 @@ describe("jsdoc attachments", () => {
     expect(blocks[2].attachment).toMatchObject({ symbol: "separator" });
   });
 
+  it("attaches nothing to an export that wraps no documented declaration", () => {
+    for (const exported of [
+      `export default { name: "config" };`,
+      `export default defineConfig({});`,
+      `export enum Mode { On }`,
+      `export namespace Scope {}`,
+      `export { value };\nconst value = 1;`,
+    ]) {
+      expect(parse(`/** Detached prose. */\n${exported}`).map((block) => block.attachment)).toEqual([undefined]);
+    }
+    expect(parse(`/** Default prose. */\nexport default class Service {}`)[0].attachment).toMatchObject({ symbol: "Service" });
+  });
+
   it("derives closed candidates for functions, methods, variables, and type declarations", () => {
     const blocks = parse(`/** Function prose. */
 function read(input: string): string { return input; }

@@ -5,9 +5,6 @@
 
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from "@typescript-eslint/utils";
 
-const BARRIER_PREFIX = "// agent-code-guard: side-effect-import-";
-const BARRIER_SEPARATOR = " -- evaluation-order: ";
-
 /** Identifies one bare-import barrier diagnostic. */
 export type BareImportBarrierMessageId =
   | "missingSideEffectImportBeginBarrier"
@@ -19,29 +16,6 @@ export type BareImportBarrierMessageId =
 export interface SideEffectImportBarrier {
   readonly kind: "begin" | "end";
   readonly reason: string;
-}
-
-type ReportBarrierViolation = (
-  statement: TSESTree.ImportDeclaration,
-  messageId: BareImportBarrierMessageId,
-) => void;
-
-interface BarrierCandidate {
-  readonly token?: TSESLint.AST.Token;
-  readonly barrier?: SideEffectImportBarrier;
-}
-
-interface BarrierSideOptions {
-  readonly sourceCode: TSESLint.SourceCode;
-  readonly statement: TSESTree.ImportDeclaration;
-  readonly candidate: BarrierCandidate;
-  readonly report: ReportBarrierViolation;
-}
-
-interface BareImportOptions {
-  readonly sourceCode: TSESLint.SourceCode;
-  readonly program: TSESTree.Program;
-  readonly report: ReportBarrierViolation;
 }
 
 /**
@@ -56,6 +30,17 @@ export function reportBareImportBarrierViolations(options: BareImportOptions): v
     }
   }
 }
+
+interface BareImportOptions {
+  readonly sourceCode: TSESLint.SourceCode;
+  readonly program: TSESTree.Program;
+  readonly report: ReportBarrierViolation;
+}
+
+type ReportBarrierViolation = (
+  statement: TSESTree.ImportDeclaration,
+  messageId: BareImportBarrierMessageId,
+) => void;
 
 /**
  * Parses an evaluation-order marker from a line comment.
@@ -82,6 +67,9 @@ export function parseSideEffectImportBarrier(
   const reason = text.slice(separator + BARRIER_SEPARATOR.length).trim();
   return reason === "" ? undefined : { kind, reason };
 }
+
+const BARRIER_PREFIX = "// agent-code-guard: side-effect-import-";
+const BARRIER_SEPARATOR = " -- evaluation-order: ";
 
 /**
  * Tests whether two source elements occupy adjacent lines with whitespace only.
@@ -133,6 +121,11 @@ function candidateFor(
   return { token, barrier };
 }
 
+interface BarrierCandidate {
+  readonly token?: TSESLint.AST.Token;
+  readonly barrier?: SideEffectImportBarrier;
+}
+
 function reportBeginBarrierViolation(options: BarrierSideOptions): void {
   const { candidate, report, sourceCode, statement } = options;
   if (candidate.barrier === undefined ||
@@ -146,6 +139,13 @@ function reportBeginBarrierViolation(options: BarrierSideOptions): void {
   if (candidate.barrier.kind !== "begin") {
     report(statement, "invalidSideEffectImportBarrier");
   }
+}
+
+interface BarrierSideOptions {
+  readonly sourceCode: TSESLint.SourceCode;
+  readonly statement: TSESTree.ImportDeclaration;
+  readonly candidate: BarrierCandidate;
+  readonly report: ReportBarrierViolation;
 }
 
 function reportEndBarrierViolation(options: BarrierSideOptions): void {

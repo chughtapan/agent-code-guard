@@ -15,37 +15,6 @@ import { PRINCIPLE_URL } from "../utils/principles.js";
 import { requireServices } from "../utils/typed-linter/index.js";
 import { isUnshadowedGlobal } from "../utils/unshadowed-global.js";
 
-function containsEnum(type: ts.Type): boolean {
-  if ((type.flags & (ts.TypeFlags.Enum | ts.TypeFlags.EnumLiteral)) !== 0) {
-    return true;
-  }
-  if (!type.isUnionOrIntersection()) {
-    return false;
-  }
-  return type.types.some(containsEnum);
-}
-
-type ReportIfEnum = (node: TSESTree.Expression) => void;
-
-function reportBooleanCall(
-  sourceCode: Readonly<TSESLint.SourceCode>,
-  reportIfEnum: ReportIfEnum,
-  node: TSESTree.CallExpression,
-): void {
-  if (
-    node.callee.type !== AST_NODE_TYPES.Identifier ||
-    node.callee.name !== "Boolean" ||
-    !isUnshadowedGlobal(sourceCode, node.callee)
-  ) {
-    return;
-  }
-  const argument = node.arguments[0];
-  if (argument === undefined || argument.type === AST_NODE_TYPES.SpreadElement) {
-    return;
-  }
-  reportIfEnum(argument);
-}
-
 function enumBooleanListeners(
   context: TSESLint.RuleContext<"enumBoolean", []>,
   services: ParserServicesWithTypeInformation,
@@ -64,6 +33,16 @@ function enumBooleanListeners(
   }
 
   return enumBooleanVisitor(context.sourceCode, reportIfEnum);
+}
+
+function containsEnum(type: ts.Type): boolean {
+  if ((type.flags & (ts.TypeFlags.Enum | ts.TypeFlags.EnumLiteral)) !== 0) {
+    return true;
+  }
+  if (!type.isUnionOrIntersection()) {
+    return false;
+  }
+  return type.types.some(containsEnum);
 }
 
 function enumBooleanVisitor(
@@ -102,6 +81,27 @@ function enumBooleanVisitor(
       reportIfEnum(node.test);
     },
   };
+}
+
+type ReportIfEnum = (node: TSESTree.Expression) => void;
+
+function reportBooleanCall(
+  sourceCode: Readonly<TSESLint.SourceCode>,
+  reportIfEnum: ReportIfEnum,
+  node: TSESTree.CallExpression,
+): void {
+  if (
+    node.callee.type !== AST_NODE_TYPES.Identifier ||
+    node.callee.name !== "Boolean" ||
+    !isUnshadowedGlobal(sourceCode, node.callee)
+  ) {
+    return;
+  }
+  const argument = node.arguments[0];
+  if (argument === undefined || argument.type === AST_NODE_TYPES.SpreadElement) {
+    return;
+  }
+  reportIfEnum(argument);
 }
 
 /**

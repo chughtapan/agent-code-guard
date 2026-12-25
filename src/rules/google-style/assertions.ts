@@ -7,9 +7,6 @@ import { AST_NODE_TYPES, type TSESLint, type TSESTree } from "@typescript-eslint
 import { createRule } from "../utils/create-rule.js";
 import { PRINCIPLE_URL } from "../utils/principles.js";
 
-const RATIONALE_PATTERN =
-  /\b(because|generated|guarantee[ds]?|invariant|known|reason|safe|validated)\b/i;
-
 function isConstAssertion(node: TSESTree.TSAsExpression): boolean {
   const annotation = node.typeAnnotation;
   return (
@@ -30,6 +27,9 @@ function hasRationale(sourceCode: Readonly<TSESLint.SourceCode>, node: TSESTree.
   const explanation = comment.value.trim();
   return explanation.length >= 10 && RATIONALE_PATTERN.test(explanation);
 }
+
+const RATIONALE_PATTERN =
+  /\b(because|generated|guarantee[ds]?|invariant|known|reason|safe|validated)\b/i;
 
 function closestCommentBefore(
   sourceCode: Readonly<TSESLint.SourceCode>,

@@ -8,14 +8,6 @@ import { getStaticMemberExpression } from "../utils/ast-refinement/index.js";
 import { createRule } from "../utils/create-rule.js";
 import { PRINCIPLE_URL } from "../utils/principles.js";
 
-type ConstructorKind = "brand" | "schema";
-
-interface ConstructorBinding {
-  readonly kind: ConstructorKind;
-  readonly name: string;
-  readonly node: TSESTree.Node;
-}
-
 const SCHEMA_FACTORIES = new Map<string, ReadonlySet<string>>([
   [
     "Schema",
@@ -129,6 +121,14 @@ export const noExportedBrandConstructor = createRule({
     };
   },
 });
+
+interface ConstructorBinding {
+  readonly kind: ConstructorKind;
+  readonly name: string;
+  readonly node: TSESTree.Node;
+}
+
+type ConstructorKind = "brand" | "schema";
 
 function constructorBinding(node: TSESTree.VariableDeclarator): ConstructorBinding | null {
   if (node.id.type !== AST_NODE_TYPES.Identifier) {

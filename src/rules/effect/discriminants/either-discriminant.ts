@@ -7,7 +7,6 @@ import { createRule } from "../../utils/create-rule.js";
 import { PRINCIPLE_URL } from "../../utils/principles.js";
 
 const EQUALITY_OPERATORS = new Set(["==", "===", "!=", "!=="]);
-const EITHER_TAGS = new Set(["Left", "Right"]);
 const EITHER_GUARDS = new Set(["isLeft", "isRight"]);
 
 function resolveEitherTagLiteral(node: TSESTree.Node | null): boolean {
@@ -17,6 +16,8 @@ function resolveEitherTagLiteral(node: TSESTree.Node | null): boolean {
     EITHER_TAGS.has(node.value)
   );
 }
+
+const EITHER_TAGS = new Set(["Left", "Right"]);
 
 function isTagAccess(node: TSESTree.Node): boolean {
   if (node.type === AST_NODE_TYPES.ChainExpression) {

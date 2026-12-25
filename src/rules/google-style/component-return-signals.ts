@@ -8,10 +8,6 @@ import { AST_NODE_TYPES, type TSESLint, type TSESTree } from "@typescript-eslint
 export type ComponentFunctionNode = TSESTree.ArrowFunctionExpression |
   TSESTree.FunctionDeclaration | TSESTree.FunctionExpression;
 
-const COMPONENT_RETURN_TYPE_PATTERN =
-  /\bJSX\.Element\b|\bReact(?:\.ReactElement|Element|\.JSX\.Element)\b/;
-const REACT_NODE_RETURN_TYPE_PATTERN = /\bReact(?:\.ReactNode|Node)\b/;
-
 /**
  * Resolves an identifier or JSX identifier to its lexical binding.
  * @param sourceCode ESLint scope information.
@@ -49,6 +45,10 @@ export function returnTypeSignalsComponent(
   return COMPONENT_RETURN_TYPE_PATTERN.test(returnType) ||
     (upperCamel && REACT_NODE_RETURN_TYPE_PATTERN.test(returnType));
 }
+
+const COMPONENT_RETURN_TYPE_PATTERN =
+  /\bJSX\.Element\b|\bReact(?:\.ReactElement|Element|\.JSX\.Element)\b/;
+const REACT_NODE_RETURN_TYPE_PATTERN = /\bReact(?:\.ReactNode|Node)\b/;
 
 /**
  * Tests whether a function returns JSX, React.createElement, or JSX-producing

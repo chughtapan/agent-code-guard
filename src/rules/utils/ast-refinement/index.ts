@@ -19,13 +19,6 @@ declare const TAG_ACCESS_BRAND: unique symbol;
 /** A string value the analyzer has proven to be statically known. */
 export type StaticString = string & { readonly [STATIC_STRING_BRAND]: "StaticString" };
 
-const staticString = (value: string): StaticString => {
-  return (
-    // Safe because this private constructor receives only statically resolved text.
-    value as StaticString
-  );
-};
-
 /** An AST node whose parent reference has been proven non-null. */
 export type NodeWithParent = TSESTree.Node & {
   readonly parent: TSESTree.Node;
@@ -235,6 +228,13 @@ export function getParent(node: TSESTree.Node): NodeWithParent | null {
   );
 }
 
+const staticString = (value: string): StaticString => {
+  return (
+    // Safe because this private constructor receives only statically resolved text.
+    value as StaticString
+  );
+};
+
 function getStaticTemplateValue(node: TSESTree.TemplateLiteral): StaticString | null {
   if (node.expressions.length > 0) {
     return null;
@@ -286,6 +286,10 @@ function getPropertyCarrierName(
   return node.computed ? null : getStaticStringKey(node.key, node.computed);
 }
 
+function isFunctionReturnTypeOwner(node: TSESTree.Node): node is FunctionReturnTypeOwner {
+  return FUNCTION_RETURN_TYPE_OWNER_TYPES.has(node.type);
+}
+
 type FunctionReturnTypeOwner =
   | TSESTree.FunctionDeclaration
   | TSESTree.FunctionExpression
@@ -304,7 +308,3 @@ const FUNCTION_RETURN_TYPE_OWNER_TYPES = new Set<string>([
   AST_NODE_TYPES.TSDeclareFunction,
   AST_NODE_TYPES.TSEmptyBodyFunctionExpression,
 ]);
-
-function isFunctionReturnTypeOwner(node: TSESTree.Node): node is FunctionReturnTypeOwner {
-  return FUNCTION_RETURN_TYPE_OWNER_TYPES.has(node.type);
-}

@@ -15,8 +15,6 @@ import { toolingRules } from "./tooling/index.js";
 import { verticalOrganizationRules } from "./vertical-organization/index.js";
 import { verticalOrganizationRuleEntries } from "./vertical-organization/rule-entries.js";
 
-type RuleEntry = TSESLint.Linter.RuleEntry;
-
 /**
  * Combined map of every syntax-level rule family (async-flow, effect,
  * manual-algebra, safety, testing, tooling).
@@ -88,6 +86,8 @@ export const recommendedSyntaxRuleEntries: Record<string, RuleEntry> = {
   ...verticalOrganizationRuleEntries,
   ...googleStyleRuleEntries,
 };
+
+type RuleEntry = TSESLint.Linter.RuleEntry;
 
 /**
  * Severity entries for the `integrationTests` preset. Forbids mocks in

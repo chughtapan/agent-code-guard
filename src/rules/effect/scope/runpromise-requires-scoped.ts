@@ -7,8 +7,6 @@ import { createRule } from "../../utils/create-rule.js";
 import { PRINCIPLE_URL } from "../../utils/principles.js";
 import { requireServices } from "../../utils/typed-linter/index.js";
 
-const SCOPED_RUNNERS = new Set(["runPromise", "runPromiseExit", "runSync", "runSyncExit"]);
-
 function effectRunnerCall(node: TSESTree.CallExpression): string | null {
   if (node.callee.type !== AST_NODE_TYPES.MemberExpression) {
     return null;
@@ -31,6 +29,8 @@ function effectRunnerCall(node: TSESTree.CallExpression): string | null {
   }
   return callee.property.name;
 }
+
+const SCOPED_RUNNERS = new Set(["runPromise", "runPromiseExit", "runSync", "runSyncExit"]);
 
 function typeStringMentionsScope(typeString: string): boolean {
   return /\bScope(\.Scope)?\b/.test(typeString);

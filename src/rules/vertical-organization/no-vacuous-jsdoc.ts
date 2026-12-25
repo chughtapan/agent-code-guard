@@ -19,6 +19,11 @@ const DESCRIPTION_TAGS = new Set([
   "exception",
 ]);
 
+function isVacuous(span: DescriptionSpan, block: ParsedJsdocBlock): boolean {
+  const prose = normalize(span.text);
+  return PLACEHOLDERS.has(prose) || templateMatches(span, block);
+}
+
 const PLACEHOLDERS = new Set([
   "todo",
   "tbd",
@@ -29,18 +34,6 @@ const PLACEHOLDERS = new Set([
   "unknown",
   "no description",
 ]);
-
-const FIXED_TEMPLATES = new Set([
-  "value supplied to the operation",
-  "name of the operation",
-  "re-exports the public api from current module",
-  "protocol definition to process",
-]);
-
-function isVacuous(span: DescriptionSpan, block: ParsedJsdocBlock): boolean {
-  const prose = normalize(span.text);
-  return PLACEHOLDERS.has(prose) || templateMatches(span, block);
-}
 
 // eslint-disable-next-line complexity, sonarjs/cyclomatic-complexity -- The closed template grammar stays explicit for auditability.
 function templateMatches(span: DescriptionSpan, block: ParsedJsdocBlock): boolean {
@@ -69,6 +62,13 @@ function templateMatches(span: DescriptionSpan, block: ParsedJsdocBlock): boolea
   }
   return matchesRepresentedTemplate(prose, block);
 }
+
+const FIXED_TEMPLATES = new Set([
+  "value supplied to the operation",
+  "name of the operation",
+  "re-exports the public api from current module",
+  "protocol definition to process",
+]);
 
 function matchesRepresentedTemplate(prose: string, block: ParsedJsdocBlock): boolean {
   const attachment = block.attachment;

@@ -5,10 +5,6 @@
 
 import { AST_NODE_TYPES, type TSESTree } from "@typescript-eslint/utils";
 
-const BRAND_HELPER_RE = /^(as|make|to)[A-Z]/;
-
-type FunctionInitializer = TSESTree.FunctionExpression | TSESTree.ArrowFunctionExpression;
-
 /** Describes one hand-rolled nominal-brand constructor. */
 export interface ManualBrandConstructorMatch {
   readonly node: TSESTree.Node;
@@ -43,6 +39,8 @@ function getBrandHelperCastName(node: TSESTree.Node): string | null {
 function matchesBrandHelperName(displayName: string, targetType: string): boolean {
   return displayName === targetType || BRAND_HELPER_RE.test(displayName);
 }
+
+const BRAND_HELPER_RE = /^(as|make|to)[A-Z]/;
 
 function getBrandHelperExpression(node: TSESTree.Node): TSESTree.Expression | null {
   if (node.type === AST_NODE_TYPES.FunctionDeclaration) {
@@ -92,6 +90,8 @@ function resolveFunctionInitializer(init: TSESTree.Expression | null): FunctionI
   }
   return null;
 }
+
+type FunctionInitializer = TSESTree.FunctionExpression | TSESTree.ArrowFunctionExpression;
 
 function getFunctionBodyExpression(fn: FunctionInitializer): TSESTree.Expression | null {
   if (fn.body.type !== AST_NODE_TYPES.BlockStatement) {

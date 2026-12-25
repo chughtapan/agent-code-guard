@@ -5,8 +5,6 @@
 
 import type { TSESLint } from "@typescript-eslint/utils";
 
-type RuleEntry = TSESLint.Linter.RuleEntry;
-
 /**
  * Core ESLint rules that enforce Google TypeScript language and safety
  * requirements without imposing formatter policy.
@@ -131,6 +129,8 @@ export const googleCoreRuleEntries: Record<string, RuleEntry> = {
   "use-isnan": ["error", { enforceForIndexOf: true, enforceForSwitchCase: true }],
   "valid-typeof": ["error", { requireStringLiterals: true }],
 };
+
+type RuleEntry = TSESLint.Linter.RuleEntry;
 
 /**
  * Import rules that enforce stable named module surfaces without dictating

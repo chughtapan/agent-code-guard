@@ -6,12 +6,12 @@ import { AST_NODE_TYPES, type TSESTree } from "@typescript-eslint/utils";
 import { createRule } from "../../utils/create-rule.js";
 import { PRINCIPLE_URL } from "../../utils/principles.js";
 
-const SCHEMA_TYPE_PATHS: ReadonlyArray<readonly string[]> = [
-  ["Schema", "Schema", "Type"],
-  ["Schema", "Schema", "Encoded"],
-  ["Schema", "Type"],
-  ["Schema", "Encoded"],
-];
+function isSchemaTypeReference(annotation: TSESTree.TypeNode): boolean {
+  if (annotation.type !== AST_NODE_TYPES.TSTypeReference) {
+    return false;
+  }
+  return SCHEMA_TYPE_PATHS.some((path) => matchesQualifiedName(annotation.typeName, path));
+}
 
 function matchesQualifiedName(node: TSESTree.EntityName, parts: readonly string[]): boolean {
   if (parts.length === 0) {
@@ -33,12 +33,12 @@ function matchesQualifiedName(node: TSESTree.EntityName, parts: readonly string[
   return matchesQualifiedName(node.left, parts.slice(0, -1));
 }
 
-function isSchemaTypeReference(annotation: TSESTree.TypeNode): boolean {
-  if (annotation.type !== AST_NODE_TYPES.TSTypeReference) {
-    return false;
-  }
-  return SCHEMA_TYPE_PATHS.some((path) => matchesQualifiedName(annotation.typeName, path));
-}
+const SCHEMA_TYPE_PATHS: ReadonlyArray<readonly string[]> = [
+  ["Schema", "Schema", "Type"],
+  ["Schema", "Schema", "Encoded"],
+  ["Schema", "Type"],
+  ["Schema", "Encoded"],
+];
 
 /**
  * Enforces the `no-schema-type-cast` Agent Code Guard rule.

@@ -16,8 +16,6 @@ import {
   surfaceFromNode,
 } from "./surface.js";
 
-type ManualAlgebraKind = "result" | "option" | "brand";
-
 /**
  * One manual-algebra detection. Reported to the rule consumer so it can
  * emit the appropriate diagnostic.
@@ -33,87 +31,9 @@ export interface ManualAlgebraMatch {
   readonly node: TSESTree.Node;
 }
 
-const RESULT_NAME_RE = /(Result|Either|Outcome|Try)$/;
-const OPTION_NAME_RE = /(Option|Maybe)$/;
+type ManualAlgebraKind = "result" | "option" | "brand";
 
-const RESULT_LITERAL_PAIRS = [
-  ["ok", "err"],
-  ["ok", "error"],
-  ["success", "failure"],
-  ["left", "right"],
-] as const;
-
-const OPTION_LITERAL_PAIRS = [
-  ["some", "none"],
-  ["present", "absent"],
-] as const;
-
-const RESULT_HELPERS = new Set([
-  "match",
-  "map",
-  "maperror",
-  "flatmap",
-  "andthen",
-  "fold",
-  "unwrapor",
-  "isok",
-  "iserr",
-  "isleft",
-  "isright",
-  "issuccess",
-  "isfailure",
-]);
-
-const OPTION_HELPERS = new Set([
-  "match",
-  "map",
-  "flatmap",
-  "fold",
-  "getorelse",
-  "unwrapor",
-  "issome",
-  "isnone",
-  "hasvalue",
-]);
-
-const BRAND_MARKERS = new Set(["__brand", "_brand"]);
 const SOME_OPTION_NAMES = new Set(["some", "present"]);
-const NONE_OPTION_NAMES = new Set(["none", "absent"]);
-const SOME_RESULT_NAMES = new Set(["left", "right", "success", "failure"]);
-const RESULT_FUNCTION_NAMES = new Set([
-  "ok",
-  "err",
-  "error",
-  "left",
-  "right",
-  "success",
-  "failure",
-  ...RESULT_HELPERS,
-]);
-const OPTION_FUNCTION_NAMES = new Set(["some", "none", "present", "absent", ...OPTION_HELPERS]);
-
-const RESULT_FUNCTION_EVIDENCE = new Map<string, (surface: Surface) => boolean>([
-  ["ok", hasOkFunctionEvidence],
-  ["err", hasErrorFunctionEvidence],
-  ["error", hasErrorFunctionEvidence],
-  ["isok", (surface) => hasKeys(surface, ["ok"])],
-  ["iserr", hasErrorFunctionEvidence],
-  ["isleft", hasNamedResultBranchEvidence("left")],
-  ["isright", hasNamedResultBranchEvidence("right")],
-  ["issuccess", hasNamedResultBranchEvidence("success")],
-  ["isfailure", hasNamedResultBranchEvidence("failure")],
-]);
-
-const OPTION_FUNCTION_EVIDENCE = new Map<string, (surface: Surface) => boolean>([
-  ["some", hasSomeOptionEvidence],
-  ["present", hasSomeOptionEvidence],
-  ["issome", hasSomeOptionEvidence],
-  ["hasvalue", hasSomeOptionEvidence],
-  ["none", hasNoneOptionEvidence],
-  ["absent", hasNoneOptionEvidence],
-  ["isnone", (surface) => hasTaggedLiterals(surface, NONE_OPTION_NAMES)],
-]);
-
 /**
  * Whether `node` looks like a transport-data shape (request, response,
  * DTO, etc.) that should not be flagged as a manual algebra.
@@ -239,6 +159,20 @@ function hasResultFunctionEvidence(surface: Surface): boolean {
   return hasResultBranchPair(surface);
 }
 
+const SOME_RESULT_NAMES = new Set(["left", "right", "success", "failure"]);
+
+const RESULT_FUNCTION_EVIDENCE = new Map<string, (surface: Surface) => boolean>([
+  ["ok", hasOkFunctionEvidence],
+  ["err", hasErrorFunctionEvidence],
+  ["error", hasErrorFunctionEvidence],
+  ["isok", (surface) => hasKeys(surface, ["ok"])],
+  ["iserr", hasErrorFunctionEvidence],
+  ["isleft", hasNamedResultBranchEvidence("left")],
+  ["isright", hasNamedResultBranchEvidence("right")],
+  ["issuccess", hasNamedResultBranchEvidence("success")],
+  ["isfailure", hasNamedResultBranchEvidence("failure")],
+]);
+
 function hasOptionFunctionEvidence(surface: Surface): boolean {
   if (surface.kind !== "function") {
     return hasOptionBranchPair(surface);
@@ -254,6 +188,18 @@ function hasOptionFunctionEvidence(surface: Surface): boolean {
   return hasOptionBranchPair(surface);
 }
 
+const NONE_OPTION_NAMES = new Set(["none", "absent"]);
+
+const OPTION_FUNCTION_EVIDENCE = new Map<string, (surface: Surface) => boolean>([
+  ["some", hasSomeOptionEvidence],
+  ["present", hasSomeOptionEvidence],
+  ["issome", hasSomeOptionEvidence],
+  ["hasvalue", hasSomeOptionEvidence],
+  ["none", hasNoneOptionEvidence],
+  ["absent", hasNoneOptionEvidence],
+  ["isnone", (surface) => hasTaggedLiterals(surface, NONE_OPTION_NAMES)],
+]);
+
 function hasResultReusableSignal(surface: Surface): boolean {
   return (
     displayNameLooksResultLike(surface) ||
@@ -261,6 +207,33 @@ function hasResultReusableSignal(surface: Surface): boolean {
     hasNormalized(surface.keys, RESULT_HELPERS)
   );
 }
+
+const RESULT_HELPERS = new Set([
+  "match",
+  "map",
+  "maperror",
+  "flatmap",
+  "andthen",
+  "fold",
+  "unwrapor",
+  "isok",
+  "iserr",
+  "isleft",
+  "isright",
+  "issuccess",
+  "isfailure",
+]);
+
+const RESULT_FUNCTION_NAMES = new Set([
+  "ok",
+  "err",
+  "error",
+  "left",
+  "right",
+  "success",
+  "failure",
+  ...RESULT_HELPERS,
+]);
 
 function hasOptionReusableSignal(surface: Surface): boolean {
   return (
@@ -270,6 +243,20 @@ function hasOptionReusableSignal(surface: Surface): boolean {
   );
 }
 
+const OPTION_HELPERS = new Set([
+  "match",
+  "map",
+  "flatmap",
+  "fold",
+  "getorelse",
+  "unwrapor",
+  "issome",
+  "isnone",
+  "hasvalue",
+]);
+
+const OPTION_FUNCTION_NAMES = new Set(["some", "none", "present", "absent", ...OPTION_HELPERS]);
+
 function hasBrandMarker(surface: Surface): boolean {
   return (
     hasKeys(surface, BRAND_MARKERS) ||
@@ -278,6 +265,8 @@ function hasBrandMarker(surface: Surface): boolean {
       hasNormalized(surface.stringLiterals, [surface.displayName]))
   );
 }
+
+const BRAND_MARKERS = new Set(["__brand", "_brand"]);
 
 function hasOkFunctionEvidence(surface: Surface): boolean {
   return (
@@ -329,6 +318,13 @@ function hasResultBranchPair(surface: Surface): boolean {
   );
 }
 
+const RESULT_LITERAL_PAIRS = [
+  ["ok", "err"],
+  ["ok", "error"],
+  ["success", "failure"],
+  ["left", "right"],
+] as const;
+
 function hasOptionBranchPair(surface: Surface): boolean {
   if (
     surface.hasTagKey &&
@@ -338,6 +334,11 @@ function hasOptionBranchPair(surface: Surface): boolean {
   }
   return OPTION_LITERAL_PAIRS.some(([left, right]) => hasKeyPair(surface, left, right));
 }
+
+const OPTION_LITERAL_PAIRS = [
+  ["some", "none"],
+  ["present", "absent"],
+] as const;
 
 function hasSurfaceKeyOrLiteral(surface: Surface, name: string): boolean {
   return hasKeys(surface, [name]) || hasNormalized(surface.stringLiterals, [name]);
@@ -355,9 +356,13 @@ function looksResultLikeName(name: string): boolean {
   return typeof name === "string" && RESULT_NAME_RE.test(name);
 }
 
+const RESULT_NAME_RE = /(Result|Either|Outcome|Try)$/;
+
 function looksOptionLikeName(name: string): boolean {
   return typeof name === "string" && OPTION_NAME_RE.test(name);
 }
+
+const OPTION_NAME_RE = /(Option|Maybe)$/;
 
 function hasKeys(surface: Surface, candidates: Iterable<string>): boolean {
   return hasNormalized(surface.keys, candidates);

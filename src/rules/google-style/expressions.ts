@@ -6,27 +6,6 @@ import { AST_NODE_TYPES, type TSESTree } from "@typescript-eslint/utils";
 import { createRule } from "../utils/create-rule.js";
 import { PRINCIPLE_URL } from "../utils/principles.js";
 
-const PURE_LEAF_TYPES: ReadonlySet<string> = new Set([
-  AST_NODE_TYPES.Identifier,
-  AST_NODE_TYPES.Literal,
-]);
-
-const PARAMETER_WRAPPER_TYPES: ReadonlySet<string> = new Set([
-  AST_NODE_TYPES.ArrayPattern,
-  AST_NODE_TYPES.AssignmentPattern,
-  AST_NODE_TYPES.ObjectPattern,
-  AST_NODE_TYPES.Property,
-  AST_NODE_TYPES.RestElement,
-  AST_NODE_TYPES.TSParameterProperty,
-]);
-
-type ObjectParameterContext = Readonly<{
-  report(descriptor: {
-    messageId: "computedDestructuring" | "nestedDestructuring";
-    node: TSESTree.Node;
-  }): void;
-}>;
-
 function isFunctionParameterDefault(node: TSESTree.AssignmentPattern): boolean {
   let current: TSESTree.Node = node;
   while (current.parent !== undefined) {
@@ -41,6 +20,15 @@ function isFunctionParameterDefault(node: TSESTree.AssignmentPattern): boolean {
   }
   return false;
 }
+
+const PARAMETER_WRAPPER_TYPES: ReadonlySet<string> = new Set([
+  AST_NODE_TYPES.ArrayPattern,
+  AST_NODE_TYPES.AssignmentPattern,
+  AST_NODE_TYPES.ObjectPattern,
+  AST_NODE_TYPES.Property,
+  AST_NODE_TYPES.RestElement,
+  AST_NODE_TYPES.TSParameterProperty,
+]);
 
 function hasEmptyDestructuringDefault(node: TSESTree.AssignmentPattern): boolean {
   if (node.left.type === AST_NODE_TYPES.ObjectPattern) {
@@ -75,6 +63,11 @@ function isPureDefault(node: TSESTree.Node): boolean {
   }
   return false;
 }
+
+const PURE_LEAF_TYPES: ReadonlySet<string> = new Set([
+  AST_NODE_TYPES.Identifier,
+  AST_NODE_TYPES.Literal,
+]);
 
 function isPureComposite(node: TSESTree.Node): boolean {
   if (node.type === AST_NODE_TYPES.ArrayExpression) {
@@ -156,6 +149,13 @@ function reportUnsafeObjectParameter(
     reportUnsafeObjectProperty(context, property);
   }
 }
+
+type ObjectParameterContext = Readonly<{
+  report(descriptor: {
+    messageId: "computedDestructuring" | "nestedDestructuring";
+    node: TSESTree.Node;
+  }): void;
+}>;
 
 function isObjectParameterPattern(node: TSESTree.ObjectPattern): boolean {
   if (isDirectFunctionParameter(node)) {

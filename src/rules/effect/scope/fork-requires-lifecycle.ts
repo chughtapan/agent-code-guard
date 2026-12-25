@@ -6,8 +6,6 @@ import { AST_NODE_TYPES, type TSESTree } from "@typescript-eslint/utils";
 import { createRule } from "../../utils/create-rule.js";
 import { PRINCIPLE_URL } from "../../utils/principles.js";
 
-const FORK_METHODS = new Set(["fork"]);
-
 function effectForkCall(node: TSESTree.CallExpression): string | null {
   if (node.callee.type !== AST_NODE_TYPES.MemberExpression) {
     return null;
@@ -30,6 +28,8 @@ function effectForkCall(node: TSESTree.CallExpression): string | null {
   }
   return callee.property.name;
 }
+
+const FORK_METHODS = new Set(["fork"]);
 
 function isResultDiscarded(node: TSESTree.CallExpression): boolean {
   const parent = node.parent;

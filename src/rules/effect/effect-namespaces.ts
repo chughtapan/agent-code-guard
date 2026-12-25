@@ -87,18 +87,6 @@ export const EFFECT_TAGGED_TYPE_PATTERN = new RegExp(
   `\\b(?:${EFFECT_TAGGED_TYPE_NAMES.join("|")})\\b`,
 );
 
-interface ScopeLookup {
-  getScope(node: TSESTree.Node): TSESLint.Scope.Scope;
-}
-
-interface ImportBinding {
-  readonly clause: TSESTree.ImportClause;
-  readonly source: string;
-}
-
-const EFFECT_PACKAGE = "effect";
-const EFFECT_MODULE = "effect/Effect";
-
 /**
  * Names the member of the `effect` package's `Effect` module that an
  * expression refers to. Follows the import binding, so `Effect.map`,
@@ -120,6 +108,57 @@ export function effectModuleMemberName(sourceCode: ScopeLookup, node: TSESTree.N
   return member.property.name;
 }
 
+/**
+ * Tests whether a callee is one of the `Effect` calls that turn a function
+ * body into an effectful function: `Effect.fn(...)`, `Effect.fnUntraced(...)`
+ * and the `Effect.fn("name")(...)` call that wraps a named body. The object is
+ * matched by the name `Effect`, as written.
+ * @param callee The callee of the call that receives the body.
+ * @returns Whether the call wraps its function argument.
+ */
+export function isEffectFunctionWrapper(callee: TSESTree.Expression): boolean {
+  return FUNCTION_WRAPPERS.has(wrapperMemberName(callee));
+}
+
+/**
+ * Tests whether a callee is one of the `Effect` calls that drive a generator:
+ * the function wrappers and `Effect.gen(...)`.
+ * @param callee The callee of the call that receives the generator.
+ * @returns Whether Effect runs the generator passed to the call.
+ */
+export function isEffectGeneratorRunner(callee: TSESTree.Expression): boolean {
+  const name = wrapperMemberName(callee);
+  return name === "gen" || FUNCTION_WRAPPERS.has(name);
+}
+
+const FUNCTION_WRAPPERS: ReadonlySet<string | null> = new Set(["fn", "fnUntraced"]);
+
+// Only `Effect.fn` is curried: `Effect.fn("name")` returns the wrapper itself.
+function wrapperMemberName(callee: TSESTree.Expression): string | null {
+  if (callee.type !== AST_NODE_TYPES.CallExpression) {
+    return memberOfObjectNamedEffect(callee);
+  }
+  return memberOfObjectNamedEffect(callee.callee) === "fn" ? "fn" : null;
+}
+
+function memberOfObjectNamedEffect(node: TSESTree.Node): string | null {
+  const member = getStaticMemberExpression(node);
+  if (
+    member === null ||
+    member.object.type !== AST_NODE_TYPES.Identifier ||
+    member.object.name !== "Effect"
+  ) {
+    return null;
+  }
+  return member.property.name;
+}
+
+interface ScopeLookup {
+  getScope(node: TSESTree.Node): TSESLint.Scope.Scope;
+}
+
+const EFFECT_MODULE = "effect/Effect";
+
 function isEffectModule(sourceCode: ScopeLookup, node: TSESTree.Expression): boolean {
   if (node.type === AST_NODE_TYPES.Identifier) {
     return (
@@ -135,6 +174,8 @@ function isEffectModule(sourceCode: ScopeLookup, node: TSESTree.Expression): boo
     isNamespaceImportOf(sourceCode, member.object, EFFECT_PACKAGE)
   );
 }
+
+const EFFECT_PACKAGE = "effect";
 
 function namedImportFrom(
   sourceCode: ScopeLookup,
@@ -170,6 +211,11 @@ function importBinding(sourceCode: ScopeLookup, identifier: TSESTree.Identifier)
     scope = scope.upper;
   }
   return null;
+}
+
+interface ImportBinding {
+  readonly clause: TSESTree.ImportClause;
+  readonly source: string;
 }
 
 function importClause(variable: TSESLint.Scope.Variable): ImportBinding | null {

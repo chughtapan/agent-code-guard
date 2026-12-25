@@ -7,10 +7,6 @@
 import { describe, expect, it } from "vitest";
 import { plugin } from "../src/index.js";
 
-interface ConfigEntry {
-  readonly rules: Readonly<Record<string, unknown>>;
-}
-
 // Runtime walker, not a typed lookup: the test must catch drift between
 // `plugin.configs`'s declared keys and the object it actually exports.
 function lookupConfig(key: string): ConfigEntry | undefined {
@@ -20,6 +16,10 @@ function lookupConfig(key: string): ConfigEntry | undefined {
     }
   }
   return undefined;
+}
+
+interface ConfigEntry {
+  readonly rules: Readonly<Record<string, unknown>>;
 }
 
 describe("architecture preset boundary", () => {

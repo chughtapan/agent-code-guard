@@ -6,13 +6,11 @@ import { AST_NODE_TYPES, type TSESTree } from "@typescript-eslint/utils";
 import { createRule } from "../../utils/create-rule.js";
 import { PRINCIPLE_URL } from "../../utils/principles.js";
 
-const CLI_FILE_PATTERNS = [/(^|[\\/])cli[\\/]/, /(^|[\\/])bin[\\/]/, /(^|[\\/])cli\.[cm]?[jt]sx?$/];
-
-const CONSOLE_METHODS = new Set(["log", "error", "warn", "info", "debug", "trace"]);
-
 function isCliFile(filename: string): boolean {
   return CLI_FILE_PATTERNS.some((p) => p.test(filename));
 }
+
+const CLI_FILE_PATTERNS = [/(^|[\\/])cli[\\/]/, /(^|[\\/])bin[\\/]/, /(^|[\\/])cli\.[cm]?[jt]sx?$/];
 
 function importsEffect(source: string): boolean {
   return source === "effect" || source.startsWith("@effect/");
@@ -40,6 +38,8 @@ function consoleMethodFromCall(node: TSESTree.CallExpression): string | null {
   }
   return callee.property.name;
 }
+
+const CONSOLE_METHODS = new Set(["log", "error", "warn", "info", "debug", "trace"]);
 
 /**
  * Enforces the `no-console-in-effect` Agent Code Guard rule.

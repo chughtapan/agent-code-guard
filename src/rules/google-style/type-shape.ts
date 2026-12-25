@@ -7,15 +7,15 @@ import { AST_NODE_TYPES, type TSESTree } from "@typescript-eslint/utils";
 import { createRule } from "../utils/create-rule.js";
 import { PRINCIPLE_URL } from "../utils/principles.js";
 
-function isUndefinedType(node: TSESTree.TypeNode): boolean {
-  return node.type === AST_NODE_TYPES.TSUndefinedKeyword;
-}
-
 function isUndefinedUnion(node: TSESTree.TypeNode): boolean {
   if (node.type !== AST_NODE_TYPES.TSUnionType) {
     return false;
   }
   return node.types.some(isUndefinedType);
+}
+
+function isUndefinedType(node: TSESTree.TypeNode): boolean {
+  return node.type === AST_NODE_TYPES.TSUndefinedKeyword;
 }
 
 function containsNullishUnion(node: TSESTree.TypeNode): boolean {
@@ -29,26 +29,6 @@ function containsNullishUnion(node: TSESTree.TypeNode): boolean {
       containsNullishUnion(member),
   );
 }
-
-const PARAMETER_OWNER_TYPES: ReadonlySet<string> = new Set([
-  AST_NODE_TYPES.ArrowFunctionExpression,
-  AST_NODE_TYPES.FunctionDeclaration,
-  AST_NODE_TYPES.FunctionExpression,
-  AST_NODE_TYPES.TSCallSignatureDeclaration,
-  AST_NODE_TYPES.TSConstructorType,
-  AST_NODE_TYPES.TSConstructSignatureDeclaration,
-  AST_NODE_TYPES.TSDeclareFunction,
-  AST_NODE_TYPES.TSEmptyBodyFunctionExpression,
-  AST_NODE_TYPES.TSFunctionType,
-  AST_NODE_TYPES.TSIndexSignature,
-  AST_NODE_TYPES.TSMethodSignature,
-]);
-
-const PARAMETER_WRAPPER_TYPES: ReadonlySet<string> = new Set([
-  AST_NODE_TYPES.AssignmentPattern,
-  AST_NODE_TYPES.RestElement,
-  AST_NODE_TYPES.TSParameterProperty,
-]);
 
 function functionOwnsParameter(node: TSESTree.Parameter): boolean {
   let current: TSESTree.Node = node;
@@ -66,11 +46,31 @@ function functionOwnsParameter(node: TSESTree.Parameter): boolean {
   return false;
 }
 
+const PARAMETER_WRAPPER_TYPES: ReadonlySet<string> = new Set([
+  AST_NODE_TYPES.AssignmentPattern,
+  AST_NODE_TYPES.RestElement,
+  AST_NODE_TYPES.TSParameterProperty,
+]);
+
 function isParameterOwner(
   node: TSESTree.Node,
 ): node is TSESTree.Node & { readonly params: readonly TSESTree.Parameter[] } {
   return PARAMETER_OWNER_TYPES.has(node.type) && "params" in node;
 }
+
+const PARAMETER_OWNER_TYPES: ReadonlySet<string> = new Set([
+  AST_NODE_TYPES.ArrowFunctionExpression,
+  AST_NODE_TYPES.FunctionDeclaration,
+  AST_NODE_TYPES.FunctionExpression,
+  AST_NODE_TYPES.TSCallSignatureDeclaration,
+  AST_NODE_TYPES.TSConstructorType,
+  AST_NODE_TYPES.TSConstructSignatureDeclaration,
+  AST_NODE_TYPES.TSDeclareFunction,
+  AST_NODE_TYPES.TSEmptyBodyFunctionExpression,
+  AST_NODE_TYPES.TSFunctionType,
+  AST_NODE_TYPES.TSIndexSignature,
+  AST_NODE_TYPES.TSMethodSignature,
+]);
 
 /**
  * Rejects nullable and undefined unions embedded in type aliases so absence is

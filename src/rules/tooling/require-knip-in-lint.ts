@@ -12,73 +12,17 @@ import {
   packageScriptsRunCommand,
 } from "./package-script-chain.js";
 
-interface Options {
-  readonly packageJsonPath?: string;
-  readonly scriptNames?: readonly string[];
-}
-
-type MessageId = "invalidPackageJson" | "missingScript" | "missingKnip";
-
 const DEFAULT_SCRIPT_NAMES = ["lint"] as const;
-const KNIP_BINARY_NAMES: ReadonlySet<string> = new Set([
-  "agent-code-guard-knip",
-  "knip",
-]);
-const NON_CHECKING_KNIP_ARGUMENTS: ReadonlySet<string> = new Set([
-  "--help",
-  "--no-exit-code",
-  "--version",
-  "--watch",
-  "-V",
-  "-h",
-]);
-
-interface PackageScripts {
-  readonly scripts?: Record<string, unknown>;
-}
-
-function isPackageScripts(value: unknown): value is PackageScripts {
-  if (typeof value !== "object" || value === null) {
-    return false;
-  }
-  if (!("scripts" in value) || value.scripts === undefined) {
-    return true;
-  }
-  return typeof value.scripts === "object" && value.scripts !== null;
-}
-
-type PackageJsonRead =
-  | { readonly _tag: "Read"; readonly packageJson: PackageScripts }
-  | { readonly _tag: "Unreadable"; readonly cause: unknown };
-
-type PackageCheckResult =
-  | { readonly _tag: "Configured"; readonly scriptNames: string }
-  | {
-      readonly _tag: "Missing";
-      readonly messageId: MessageId;
-      readonly scriptNames: string;
-      readonly cause?: string;
-    };
-
-function directCommandRunsKnip(tokens: readonly string[]): boolean {
-  const binaryIndex = directBinaryIndex(tokens, KNIP_BINARY_NAMES);
-  if (binaryIndex === null) {
-    return false;
-  }
-  const commandArguments = tokens.slice(binaryIndex + 1);
-  return !commandArguments.some(
-    (argument) =>
-      NON_CHECKING_KNIP_ARGUMENTS.has(argument) ||
-      argument === "--max-issues" ||
-      argument.startsWith("--max-issues="),
-  );
-}
+const packagePathFor = (context: Readonly<{ cwd?: string }>, option: Options): string =>
+  path.resolve(option.packageJsonPath ?? path.join(cwdFor(context), "package.json"));
 
 const cwdFor = (context: Readonly<{ cwd?: string }>): string =>
   typeof context.cwd === "string" && context.cwd.length > 0 ? context.cwd : process.cwd();
 
-const packagePathFor = (context: Readonly<{ cwd?: string }>, option: Options): string =>
-  path.resolve(option.packageJsonPath ?? path.join(cwdFor(context), "package.json"));
+interface Options {
+  readonly packageJsonPath?: string;
+  readonly scriptNames?: readonly string[];
+}
 
 const parsePackageJson = (filePath: string): PackageJsonRead => {
   try {
@@ -90,6 +34,62 @@ const parsePackageJson = (filePath: string): PackageJsonRead => {
     return { _tag: "Unreadable", cause };
   }
 };
+
+function isPackageScripts(value: unknown): value is PackageScripts {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  if (!("scripts" in value) || value.scripts === undefined) {
+    return true;
+  }
+  return typeof value.scripts === "object" && value.scripts !== null;
+}
+
+interface PackageScripts {
+  readonly scripts?: Record<string, unknown>;
+}
+
+type PackageJsonRead =
+  | { readonly _tag: "Read"; readonly packageJson: PackageScripts }
+  | { readonly _tag: "Unreadable"; readonly cause: unknown };
+
+function resolvePackageCheck(
+  read: PackageJsonRead,
+  scriptNames: readonly string[],
+): PackageCheckResult {
+  switch (read._tag) {
+    case "Read":
+      return checkPackageScripts(read.packageJson, scriptNames);
+    case "Unreadable":
+      return invalidPackageJson(scriptNames, read.cause);
+    default:
+      return absurd(read);
+  }
+}
+
+type PackageCheckResult =
+  | { readonly _tag: "Configured"; readonly scriptNames: string }
+  | {
+      readonly _tag: "Missing";
+      readonly messageId: MessageId;
+      readonly scriptNames: string;
+      readonly cause?: string;
+    };
+
+type MessageId = "invalidPackageJson" | "missingScript" | "missingKnip";
+
+const invalidPackageJson = (scriptNames: readonly string[], cause: unknown): PackageCheckResult => {
+  return {
+    _tag: "Missing",
+    messageId: "invalidPackageJson",
+    scriptNames: scriptNames.join(", "),
+    cause: errorSummary(cause),
+  };
+};
+
+function errorSummary(cause: unknown): string {
+  return cause instanceof Error ? cause.message : String(cause);
+}
 
 const checkPackageScripts = (
   packageJson: PackageScripts,
@@ -112,32 +112,32 @@ const checkPackageScripts = (
   return { _tag: "Missing", messageId: "missingKnip", scriptNames: scriptList };
 };
 
-const invalidPackageJson = (scriptNames: readonly string[], cause: unknown): PackageCheckResult => {
-  return {
-    _tag: "Missing",
-    messageId: "invalidPackageJson",
-    scriptNames: scriptNames.join(", "),
-    cause: errorSummary(cause),
-  };
-};
-
-function errorSummary(cause: unknown): string {
-  return cause instanceof Error ? cause.message : String(cause);
-}
-
-function resolvePackageCheck(
-  read: PackageJsonRead,
-  scriptNames: readonly string[],
-): PackageCheckResult {
-  switch (read._tag) {
-    case "Read":
-      return checkPackageScripts(read.packageJson, scriptNames);
-    case "Unreadable":
-      return invalidPackageJson(scriptNames, read.cause);
-    default:
-      return absurd(read);
+function directCommandRunsKnip(tokens: readonly string[]): boolean {
+  const binaryIndex = directBinaryIndex(tokens, KNIP_BINARY_NAMES);
+  if (binaryIndex === null) {
+    return false;
   }
+  const commandArguments = tokens.slice(binaryIndex + 1);
+  return !commandArguments.some(
+    (argument) =>
+      NON_CHECKING_KNIP_ARGUMENTS.has(argument) ||
+      argument === "--max-issues" ||
+      argument.startsWith("--max-issues="),
+  );
 }
+
+const KNIP_BINARY_NAMES: ReadonlySet<string> = new Set([
+  "agent-code-guard-knip",
+  "knip",
+]);
+const NON_CHECKING_KNIP_ARGUMENTS: ReadonlySet<string> = new Set([
+  "--help",
+  "--no-exit-code",
+  "--version",
+  "--watch",
+  "-V",
+  "-h",
+]);
 
 function absurd(value: never): never {
   throw new Error(`unreachable tag: ${JSON.stringify(value)}`);

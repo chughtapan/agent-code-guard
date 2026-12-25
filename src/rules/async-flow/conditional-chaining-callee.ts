@@ -3,6 +3,7 @@
  */
 
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from "@typescript-eslint/utils";
+import { isEffectFunctionWrapper } from "../effect/effect-namespaces.js";
 import { absenceAdmittingParameterName } from "./conditional-chaining-parameters.js";
 
 /** A function whose parameters and body the rule can read. */
@@ -134,22 +135,4 @@ function isFunctionExpression(
     node.type === AST_NODE_TYPES.ArrowFunctionExpression ||
     node.type === AST_NODE_TYPES.FunctionExpression
   );
-}
-
-function isEffectFunctionWrapper(callee: TSESTree.Expression): boolean {
-  if (callee.type === AST_NODE_TYPES.CallExpression) {
-    return effectMemberName(callee.callee) === "fn";
-  }
-  const name = effectMemberName(callee);
-  return name === "fn" || name === "fnUntraced";
-}
-
-function effectMemberName(node: TSESTree.Expression): string | null {
-  if (node.type !== AST_NODE_TYPES.MemberExpression || node.computed) {
-    return null;
-  }
-  if (node.object.type !== AST_NODE_TYPES.Identifier || node.object.name !== "Effect") {
-    return null;
-  }
-  return node.property.type === AST_NODE_TYPES.Identifier ? node.property.name : null;
 }

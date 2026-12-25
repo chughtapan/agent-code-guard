@@ -129,14 +129,14 @@ another formatter independently.
 
 ### Vertical organization
 
-These public rules ship disabled in `recommended` and `strict` in PR 1. A
-reviewed follow-up enables them and performs the repository migration.
+These non-fixing rules are enabled at `error` in `recommended` and `strict`.
 
 | Rule | Catches |
 |---|---|
 | [`no-vacuous-jsdoc`](docs/rules/vertical-organization/no-vacuous-jsdoc.md) | A closed grammar of placeholder and mechanically-derived JSDoc filler |
 | [`require-stable-file-shell`](docs/rules/vertical-organization/require-stable-file-shell.md) | Missing canonical file overviews, interrupted import shells, and unreasoned bare side-effect imports |
-| [`prefer-stepdown-function-order`](docs/rules/vertical-organization/prefer-stepdown-function-order.md) | Story-band and same-band caller-before-callee navigation violations |
+| [`prefer-stepdown-function-order`](docs/rules/vertical-organization/prefer-stepdown-function-order.md) | Story-band and same-band caller-before-callee navigation violations among `function` declarations and `const` functions, unless module evaluation order needs the callee above |
+| [`prefer-declaration-below-first-use`](docs/rules/vertical-organization/prefer-declaration-below-first-use.md) | An internal constant, class or type above the first declaration that uses it, unless module evaluation order needs it there |
 
 ### Documentation
 

@@ -6,28 +6,6 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const HERE = path.dirname(fileURLToPath(import.meta.url));
-const REPO_ROOT = path.resolve(HERE, "..");
-const FIXTURES_ROOT = path.join(HERE, "fixtures");
-
-const SIZES = {
-  small: { files: 50, filesPerFolder: 10, projectService: false },
-  medium: { files: 500, filesPerFolder: 15, projectService: false },
-  large: { files: 1_500, filesPerFolder: 20, projectService: false },
-  "large-ps": { files: 1_500, filesPerFolder: 20, projectService: true },
-  xlarge: { files: 5_000, filesPerFolder: 25, projectService: false },
-} as const;
-
-type SizeName = keyof typeof SIZES;
-
-interface FileSpec {
-  readonly relPath: string;
-  readonly imports: readonly string[];
-  readonly exportNames: readonly string[];
-}
-
-const fileBodyOverride = new Map<string, string>();
-
 function main(): void {
   const arg = process.argv[2];
   const targets: readonly string[] = arg ? [arg] : Object.keys(SIZES);
@@ -42,9 +20,23 @@ function main(): void {
   }
 }
 
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+
+const REPO_ROOT = path.resolve(HERE, "..");
+
+const SIZES = {
+  small: { files: 50, filesPerFolder: 10, projectService: false },
+  medium: { files: 500, filesPerFolder: 15, projectService: false },
+  large: { files: 1_500, filesPerFolder: 20, projectService: false },
+  "large-ps": { files: 1_500, filesPerFolder: 20, projectService: true },
+  xlarge: { files: 5_000, filesPerFolder: 25, projectService: false },
+} as const;
+
 function isSizeName(value: string): value is SizeName {
   return value in SIZES;
 }
+
+type SizeName = keyof typeof SIZES;
 
 function generateFixture(size: SizeName): string {
   const fixtureDir = path.join(FIXTURES_ROOT, size);
@@ -65,6 +57,8 @@ function generateFixture(size: SizeName): string {
   return fixtureDir;
 }
 
+const FIXTURES_ROOT = path.join(HERE, "fixtures");
+
 function rmrf(dir: string): void {
   fs.rmSync(dir, { recursive: true, force: true });
 }
@@ -75,6 +69,12 @@ function planFiles(size: SizeName): readonly FileSpec[] {
   const rng = mulberry32(1729 + files);
   const moduleSpecs = planModuleFiles(files, filesPerFolder, rng);
   return [...moduleSpecs, ...planFolderIndexFiles(moduleSpecs, folderCount)];
+}
+
+interface FileSpec {
+  readonly relPath: string;
+  readonly imports: readonly string[];
+  readonly exportNames: readonly string[];
 }
 
 function mulberry32(seed: number): () => number {
@@ -134,6 +134,8 @@ function planFolderIndexFiles(
 
   return indexSpecs;
 }
+
+const fileBodyOverride = new Map<string, string>();
 
 function pad(n: number, width: number): string {
   return String(n).padStart(width, "0");

@@ -13,15 +13,13 @@ import { afterEach, describe, expect, it } from "vitest";
 
 const repositoryRoot = path.resolve(import.meta.dirname, "..");
 const applyScript = path.join(repositoryRoot, "scripts/apply-vertical-organization-fix.mts");
-const calibrateScript = path.join(repositoryRoot, "scripts/calibrate-vertical-organization.mts");
-const tsx = path.join(repositoryRoot, "node_modules/.bin/tsx");
-const fixtureRoots = new Set<string>();
-
 async function createFixtureRoot(): Promise<string> {
   const root = await mkdtemp(path.join(repositoryRoot, ".vertical-organization-script-test-"));
   fixtureRoots.add(root);
   return root;
 }
+
+const fixtureRoots = new Set<string>();
 
 async function writeFileShellConfig(root: string, stableShellEnabled: boolean): Promise<void> {
   const stableShellRule = stableShellEnabled
@@ -120,6 +118,9 @@ function runCalibration(root: string, revision: string, out: string): string {
     out,
   ], repositoryRoot);
 }
+
+const calibrateScript = path.join(repositoryRoot, "scripts/calibrate-vertical-organization.mts");
+const tsx = path.join(repositoryRoot, "node_modules/.bin/tsx");
 
 function run(command: string, args: readonly string[], cwd: string): string {
   const result = spawnSync(command, args, { cwd, encoding: "utf8" });

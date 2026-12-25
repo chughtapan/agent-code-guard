@@ -3,14 +3,9 @@
  */
 
 import { AST_NODE_TYPES, type TSESTree } from "@typescript-eslint/utils";
-import { getStaticMemberExpression } from "../../utils/ast-refinement/index.js";
 import { createRule } from "../../utils/create-rule.js";
 import { PRINCIPLE_URL } from "../../utils/principles.js";
-
-type FunctionNode =
-  | TSESTree.ArrowFunctionExpression
-  | TSESTree.FunctionDeclaration
-  | TSESTree.FunctionExpression;
+import { isEffectGeneratorRunner } from "../effect-namespaces.js";
 
 /**
  * Enforces the `gen-finally` Agent Code Guard rule.
@@ -59,6 +54,11 @@ function nearestFunction(node: TSESTree.Node): FunctionNode | null {
   return null;
 }
 
+type FunctionNode =
+  | TSESTree.ArrowFunctionExpression
+  | TSESTree.FunctionDeclaration
+  | TSESTree.FunctionExpression;
+
 function isFunctionNode(node: TSESTree.Node): node is FunctionNode {
   return (
     node.type === AST_NODE_TYPES.ArrowFunctionExpression ||
@@ -72,29 +72,5 @@ function isEffectDrivenGenerator(fn: FunctionNode): boolean {
   if (!fn.generator || call.type !== AST_NODE_TYPES.CallExpression) {
     return false;
   }
-  return call.arguments.some((argument) => argument === fn) && isGeneratorRunner(call.callee);
-}
-
-const DIRECT_RUNNERS: ReadonlySet<string> = new Set(["gen", "fn", "fnUntraced"]);
-
-// `Effect.gen(...)`, `Effect.fn(...)`, `Effect.fnUntraced(...)`, and the
-// `Effect.fn("name")(...)` call that wraps a named body.
-function isGeneratorRunner(callee: TSESTree.Expression): boolean {
-  if (callee.type === AST_NODE_TYPES.CallExpression) {
-    return effectMemberName(callee.callee) === "fn";
-  }
-  const name = effectMemberName(callee);
-  return name !== null && DIRECT_RUNNERS.has(name);
-}
-
-function effectMemberName(node: TSESTree.Node): string | null {
-  const member = getStaticMemberExpression(node);
-  if (
-    member === null ||
-    member.object.type !== AST_NODE_TYPES.Identifier ||
-    member.object.name !== "Effect"
-  ) {
-    return null;
-  }
-  return member.property.name;
+  return call.arguments.some((argument) => argument === fn) && isEffectGeneratorRunner(call.callee);
 }

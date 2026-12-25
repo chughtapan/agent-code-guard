@@ -8,8 +8,6 @@ import { getFirst } from "../utils/ast-refinement/index.js";
 import { createRule } from "../utils/create-rule.js";
 import { PRINCIPLE_URL } from "../utils/principles.js";
 
-const SQL_KEYWORD_RE = /\b(SELECT|INSERT|UPDATE|DELETE|CREATE|ALTER|DROP|WITH)\b/i;
-
 function isRawSqlQueryCall(node: TSESTree.CallExpression): boolean {
   if (!isQueryMethodCall(node)) {
     return false;
@@ -63,6 +61,8 @@ function taggedTemplateLooksLikeSql(arg: TSESTree.CallExpressionArgument): boole
 function stringLooksLikeSql(value: string): boolean {
   return SQL_KEYWORD_RE.test(value);
 }
+
+const SQL_KEYWORD_RE = /\b(SELECT|INSERT|UPDATE|DELETE|CREATE|ALTER|DROP|WITH)\b/i;
 
 /**
  * Enforces the `no-raw-sql` Agent Code Guard rule.

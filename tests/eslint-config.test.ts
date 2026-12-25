@@ -8,29 +8,6 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-interface ResolvedConfig {
-  readonly languageOptions: { readonly parserOptions: unknown };
-  readonly rules: Readonly<Record<string, unknown>>;
-}
-
-const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const eslint = new ESLint({ cwd: repositoryRoot });
-const VERTICAL_ORGANIZATION_RULES = [
-  "@typescript-eslint/adjacent-overload-signatures",
-  "agent-code-guard/no-vacuous-jsdoc",
-  "agent-code-guard/prefer-stepdown-function-order",
-  "agent-code-guard/require-stable-file-shell",
-  "import-x/first",
-  "jsdoc/require-file-overview",
-  "perfectionist/sort-export-attributes",
-  "perfectionist/sort-exports",
-  "perfectionist/sort-heritage-clauses",
-  "perfectionist/sort-import-attributes",
-  "perfectionist/sort-imports",
-  "perfectionist/sort-named-exports",
-  "perfectionist/sort-named-imports",
-] as const;
-
 const HANDWRITTEN_TYPESCRIPT_PATHS = [
   "src/index.ts",
   "bench/lint-bench.ts",
@@ -51,24 +28,6 @@ const GLOBALLY_IGNORED_PATHS = [
   "bench/fixtures/generated.ts",
 ];
 
-const PROJECT_SERVICE_PARSER_OPTIONS = {
-  projectService: {
-    allowDefaultProject: [
-      "bench/*.{ts,tsx,mts,cts}",
-      "scripts/*.{ts,tsx,mts,cts}",
-      "*.{ts,tsx,mts,cts}",
-    ],
-    defaultProject: "tsconfig.json",
-  },
-  tsconfigRootDir: repositoryRoot,
-};
-
-const TEST_PROJECT_PARSER_OPTIONS = {
-  project: "./tsconfig.test.json",
-  projectService: false,
-  tsconfigRootDir: repositoryRoot,
-};
-
 const handwrittenPathArbitrary = fc
   .tuple(
     fc.constantFrom("src", "src/rules/safety", "bench", "scripts", "tests", "src/test-support"),
@@ -83,6 +42,20 @@ async function expectStrictProjectDefaults(filePath: string) {
   expect(config.languageOptions.parserOptions).toMatchObject(PROJECT_SERVICE_PARSER_OPTIONS);
 }
 
+const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+
+const PROJECT_SERVICE_PARSER_OPTIONS = {
+  projectService: {
+    allowDefaultProject: [
+      "bench/*.{ts,tsx,mts,cts}",
+      "scripts/*.{ts,tsx,mts,cts}",
+      "*.{ts,tsx,mts,cts}",
+    ],
+    defaultProject: "tsconfig.json",
+  },
+  tsconfigRootDir: repositoryRoot,
+};
+
 async function expectTestProjectRelaxations(filePath: string) {
   const config = await configFor(filePath);
   expect(config.languageOptions.parserOptions).toMatchObject(TEST_PROJECT_PARSER_OPTIONS);
@@ -90,12 +63,35 @@ async function expectTestProjectRelaxations(filePath: string) {
   expect(config.rules["agent-code-guard/no-hardcoded-assertion-literals"]).toEqual([0]);
 }
 
+const TEST_PROJECT_PARSER_OPTIONS = {
+  project: "./tsconfig.test.json",
+  projectService: false,
+  tsconfigRootDir: repositoryRoot,
+};
+
 async function expectVerticalOrganizationRules(filePath: string) {
   const config = await configFor(filePath);
   for (const ruleId of VERTICAL_ORGANIZATION_RULES) {
     expect(config.rules[ruleId]).toEqual(expect.arrayContaining([2]));
   }
 }
+
+const VERTICAL_ORGANIZATION_RULES = [
+  "@typescript-eslint/adjacent-overload-signatures",
+  "agent-code-guard/no-vacuous-jsdoc",
+  "agent-code-guard/prefer-declaration-below-first-use",
+  "agent-code-guard/prefer-stepdown-function-order",
+  "agent-code-guard/require-stable-file-shell",
+  "import-x/first",
+  "jsdoc/require-file-overview",
+  "perfectionist/sort-export-attributes",
+  "perfectionist/sort-exports",
+  "perfectionist/sort-heritage-clauses",
+  "perfectionist/sort-import-attributes",
+  "perfectionist/sort-imports",
+  "perfectionist/sort-named-exports",
+  "perfectionist/sort-named-imports",
+] as const;
 
 async function configFor(filePath: string) {
   const calculated = await rawConfigFor(filePath);
@@ -112,6 +108,8 @@ async function rawConfigFor(filePath: string) {
   return calculated;
 }
 
+const eslint = new ESLint({ cwd: repositoryRoot });
+
 function isResolvedConfig(value: unknown): value is ResolvedConfig {
   if (!isPlainObject(value)) {
     return false;
@@ -121,6 +119,11 @@ function isResolvedConfig(value: unknown): value is ResolvedConfig {
     return false;
   }
   return "parserOptions" in languageOptions;
+}
+
+interface ResolvedConfig {
+  readonly languageOptions: { readonly parserOptions: unknown };
+  readonly rules: Readonly<Record<string, unknown>>;
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {

@@ -6,17 +6,6 @@ import { AST_NODE_TYPES, type TSESTree } from "@typescript-eslint/utils";
 import { createRule } from "../../utils/create-rule.js";
 import { PRINCIPLE_URL } from "../../utils/principles.js";
 
-const SYNC_DECODE_METHODS = new Set(["decodeUnknownSync", "decodeSync", "decodeUnknownEither"]);
-
-const IO_LIKE_CALLS: ReadonlyArray<readonly [string | null, string]> = [
-  [null, "JSON.parse"],
-  ["fs", "readFileSync"],
-  ["fs", "readFile"],
-  ["fsSync", "readFileSync"],
-  ["fs", "existsSync"],
-  ["http", "get"],
-];
-
 function isSchemaSyncDecodeCall(node: TSESTree.CallExpression): string | null {
   if (node.callee.type !== AST_NODE_TYPES.MemberExpression) {
     return null;
@@ -39,6 +28,8 @@ function isSchemaSyncDecodeCall(node: TSESTree.CallExpression): string | null {
   }
   return callee.property.name;
 }
+
+const SYNC_DECODE_METHODS = new Set(["decodeUnknownSync", "decodeSync", "decodeUnknownEither"]);
 
 function appliedArgumentIsIoLike(appliedCall: TSESTree.CallExpression): boolean {
   const arg = appliedCall.arguments[0];
@@ -117,6 +108,15 @@ function isFetchOrIoCall(node: TSESTree.Node): boolean {
     matchesIoCall(callee, objectName, methodName),
   );
 }
+
+const IO_LIKE_CALLS: ReadonlyArray<readonly [string | null, string]> = [
+  [null, "JSON.parse"],
+  ["fs", "readFileSync"],
+  ["fs", "readFile"],
+  ["fsSync", "readFileSync"],
+  ["fs", "existsSync"],
+  ["http", "get"],
+];
 
 function matchesIoCall(
   callee: TSESTree.MemberExpression,

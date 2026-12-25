@@ -168,14 +168,6 @@ it("isFunctionReturnTypeReference ignores non-return Promise annotations", () =>
   ]);
 });
 
-interface FunctionContainerNames {
-  readonly fnName: string;
-  readonly localName: string;
-  readonly propName: string;
-  readonly quotedName: string;
-  readonly methodName: string;
-}
-
 function expectStaticObjectKeys(ident: string, text: string): void {
   const identProp = firstObjectProperty(`const obj = { ${ident}: 1 };`);
   expect(getStaticStringKey(identProp.key, identProp.computed)).toBe(ident);
@@ -241,6 +233,14 @@ function functionContainerProgram(names: FunctionContainerNames): TSESTree.Progr
     }
     Promise.resolve().then(() => { throw new Error("x"); });
   `);
+}
+
+interface FunctionContainerNames {
+  readonly fnName: string;
+  readonly localName: string;
+  readonly propName: string;
+  readonly quotedName: string;
+  readonly methodName: string;
 }
 
 function throwStatements(program: TSESTree.Program): readonly TSESTree.ThrowStatement[] {

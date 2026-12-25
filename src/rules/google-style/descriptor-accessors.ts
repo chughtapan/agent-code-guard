@@ -8,10 +8,6 @@ import { createRule } from "../utils/create-rule.js";
 import { getUnshadowedGlobalStaticCall } from "../utils/global-namespace.js";
 import { PRINCIPLE_URL } from "../utils/principles.js";
 
-type DescriptorDefinitionKind = "bulk" | "single";
-
-const DESCRIPTOR_NAMESPACES: ReadonlySet<string> = new Set(["Object", "Reflect"]);
-
 function callDefinesAccessor(
   sourceCode: Readonly<TSESLint.SourceCode>,
   node: TSESTree.CallExpression,
@@ -50,6 +46,8 @@ function descriptorDefinitionKind(
   return null;
 }
 
+type DescriptorDefinitionKind = "bulk" | "single";
+
 function descriptorStaticCall(
   sourceCode: Readonly<TSESLint.SourceCode>,
   node: TSESTree.CallExpression,
@@ -60,6 +58,8 @@ function descriptorStaticCall(
     DESCRIPTOR_NAMESPACES,
   );
 }
+
+const DESCRIPTOR_NAMESPACES: ReadonlySet<string> = new Set(["Object", "Reflect"]);
 
 function bulkDescriptorMapHasAccessor(
   sourceCode: Readonly<TSESLint.SourceCode>,

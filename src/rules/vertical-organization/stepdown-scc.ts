@@ -6,12 +6,6 @@
 
 import type { Edge, Implementation, Violation } from "./stepdown-model.js";
 
-interface Component {
-  readonly members: readonly Implementation[];
-  readonly minIndex: number;
-  readonly maxIndex: number;
-}
-
 /**
  * Filters same-band call edges that place a caller after a callee outside the
  * caller's strongly connected component. A callee that several functions
@@ -46,6 +40,8 @@ export function cycleMembership(
   const cycleByMember = componentMembers(stronglyConnectedComponents(edges));
   return (caller, callee) => {
     const cycle = cycleByMember.get(caller);
+    // Stryker disable next-line ConditionalExpression: Equivalent mutant. Every caller the rule
+    // passes here is the caller of one of the edges, so it always belongs to a component.
     return cycle !== undefined && cycle === cycleByMember.get(callee);
   };
 }
@@ -79,6 +75,12 @@ function violationFor(
   return [{ edge, cycleBlocker: cycleBlockerFor(caller, edge.caller) }];
 }
 
+interface Component {
+  readonly members: readonly Implementation[];
+  readonly minIndex: number;
+  readonly maxIndex: number;
+}
+
 function cycleBlockerFor(component: Component, caller: Implementation): Implementation | null {
   const last = (
     // Invariant guarantees a completed component contains at least its root member.
@@ -91,6 +93,27 @@ function componentMembers(
   components: readonly Component[],
 ): ReadonlyMap<Implementation, Component> {
   return new Map(components.flatMap((component) => component.members.map((member) => [member, component] as const)));
+}
+
+function currentFrame(frames: readonly TraversalFrame[]): TraversalFrame {
+  return (
+    // The caller's nonempty-worklist loop guarantees a current frame.
+    frames.at(-1)!
+  );
+}
+
+interface TraversalFrame {
+  readonly vertex: Implementation;
+  nextNeighbourIndex: number;
+}
+
+function stronglyConnectedComponents(edges: readonly Edge[]): readonly Component[] {
+  const graph = graphFromEdges(edges);
+  const state = new TarjanState(graph.adjacency);
+  for (const vertex of graph.vertices) {
+    state.visitIfUnseen(vertex);
+  }
+  return state.components;
 }
 
 class TarjanState {
@@ -182,27 +205,6 @@ class TarjanState {
       this.components.push(componentFromStack(this.stack, this.onStack, vertex));
     }
   }
-}
-
-interface TraversalFrame {
-  readonly vertex: Implementation;
-  nextNeighbourIndex: number;
-}
-
-function currentFrame(frames: readonly TraversalFrame[]): TraversalFrame {
-  return (
-    // The caller's nonempty-worklist loop guarantees a current frame.
-    frames.at(-1)!
-  );
-}
-
-function stronglyConnectedComponents(edges: readonly Edge[]): readonly Component[] {
-  const graph = graphFromEdges(edges);
-  const state = new TarjanState(graph.adjacency);
-  for (const vertex of graph.vertices) {
-    state.visitIfUnseen(vertex);
-  }
-  return state.components;
 }
 
 function graphFromEdges(edges: readonly Edge[]): {

@@ -54,11 +54,6 @@ export const preferYieldOverSequencingCombinators = createRule({
   },
 });
 
-interface SequencingReference {
-  readonly node: TSESTree.Node;
-  readonly name: string;
-}
-
 // A call of the combinator itself, or a `pipe` call that receives the
 // combinator uncalled, as in `pipe(first, Effect.flatMap)`.
 function sequencingReferences(
@@ -75,6 +70,11 @@ function sequencingReferences(
   return call.arguments
     .map((argument) => sequencingReference(sourceCode, argument))
     .filter((reference) => reference !== null);
+}
+
+interface SequencingReference {
+  readonly node: TSESTree.Node;
+  readonly name: string;
 }
 
 function sequencingReference(

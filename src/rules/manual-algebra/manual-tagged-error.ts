@@ -14,8 +14,6 @@ import {
 import { createRule } from "../utils/create-rule.js";
 import { PRINCIPLE_URL } from "../utils/principles.js";
 
-type ReportManualTaggedError = (node: TSESTree.Node, name: string) => void;
-
 function manualTaggedErrorListeners(report: ReportManualTaggedError): TSESLint.RuleListener {
   return {
     ClassDeclaration(node) {
@@ -35,6 +33,8 @@ function manualTaggedErrorListeners(report: ReportManualTaggedError): TSESLint.R
     },
   };
 }
+
+type ReportManualTaggedError = (node: TSESTree.Node, name: string) => void;
 
 function maybeReportObject(report: ReportManualTaggedError, node: TSESTree.ObjectExpression): void {
   if (!objectHasManualTag(node)) {
@@ -141,8 +141,6 @@ function typeContainsManualTag(node: TSESTree.TypeNode): boolean {
   return false;
 }
 
-type ErrorPayloadStatus = "payload" | "not-payload" | "continue";
-
 function errorPayloadStatus(current: TSESTree.Node): ErrorPayloadStatus {
   if (current.type === AST_NODE_TYPES.NewExpression) {
     return newExpressionLooksErrorLike(current) ? "payload" : "continue";
@@ -153,7 +151,7 @@ function errorPayloadStatus(current: TSESTree.Node): ErrorPayloadStatus {
   return isFunctionBoundary(current) ? "not-payload" : "continue";
 }
 
-type ReturnedValueStatus = "returned" | "not-returned" | "wrapped";
+type ErrorPayloadStatus = "payload" | "not-payload" | "continue";
 
 function returnedValueStatus(current: TSESTree.Node, child: TSESTree.Node): ReturnedValueStatus {
   if (current.type === AST_NODE_TYPES.ReturnStatement) {
@@ -167,6 +165,8 @@ function returnedValueStatus(current: TSESTree.Node, child: TSESTree.Node): Retu
   }
   return isTransparentReturnWrapper(current) ? "wrapped" : "not-returned";
 }
+
+type ReturnedValueStatus = "returned" | "not-returned" | "wrapped";
 
 function classHasManualTagField(
   node: TSESTree.ClassDeclaration | TSESTree.ClassExpression,
@@ -199,11 +199,11 @@ function newExpressionLooksErrorLike(node: TSESTree.NewExpression): boolean {
   return resolveErrorLikeName(resolveIdentifierOrMemberName(node.callee));
 }
 
-const ERROR_NAME_RE = /(Error|Failure|Failed|Exception)$/;
-
 function resolveErrorLikeName(name?: string | null): boolean {
   return typeof name === "string" && ERROR_NAME_RE.test(name);
 }
+
+const ERROR_NAME_RE = /(Error|Failure|Failed|Exception)$/;
 
 function resolveIdentifierOrMemberName(node: TSESTree.Expression | null): string | null {
   if (node?.type === AST_NODE_TYPES.Identifier) {
@@ -223,6 +223,10 @@ function isEffectFailCall(node: TSESTree.CallExpression): boolean {
   return isNamedMemberCall(node, "Effect", "fail");
 }
 
+function isTransparentReturnWrapper(node: TSESTree.Node): boolean {
+  return TRANSPARENT_RETURN_WRAPPERS.has(node.type);
+}
+
 const TRANSPARENT_RETURN_WRAPPERS: ReadonlySet<string> = new Set([
   AST_NODE_TYPES.ChainExpression,
   AST_NODE_TYPES.TSAsExpression,
@@ -230,10 +234,6 @@ const TRANSPARENT_RETURN_WRAPPERS: ReadonlySet<string> = new Set([
   AST_NODE_TYPES.TSSatisfiesExpression,
   AST_NODE_TYPES.TSTypeAssertion,
 ]);
-
-function isTransparentReturnWrapper(node: TSESTree.Node): boolean {
-  return TRANSPARENT_RETURN_WRAPPERS.has(node.type);
-}
 
 function implicitArrowReturnsChild(current: TSESTree.Node, child: TSESTree.Node): boolean {
   return (

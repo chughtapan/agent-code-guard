@@ -13,24 +13,6 @@ import {
   returnTypeSignalsComponent,
 } from "./component-return-signals.js";
 
-interface FunctionCandidate {
-  readonly binding: TSESLint.Scope.Variable | null;
-  readonly functionNode: CandidateFunction;
-  readonly globalVariable: boolean;
-  readonly name: TSESTree.Identifier;
-  readonly variable: boolean;
-}
-
-interface ClassificationState {
-  readonly jsxBindings: ReadonlySet<TSESLint.Scope.Variable>;
-  readonly recordedReturns: ReadonlyMap<
-    CandidateFunction,
-    ReadonlyArray<TSESTree.Expression | null>
-  >;
-}
-
-const CONSTANT_CASE_PATTERN = /^[A-Z][A-Z0-9_]*$/;
-
 function containingFunction(node: TSESTree.Node): CandidateFunction | null {
   let current: TSESTree.Node | null | undefined = node.parent;
   while (current != null && !isFunctionNode(current)) {
@@ -93,6 +75,24 @@ function reportCandidate(
     context.report({ node: candidate.name, messageId: "ordinaryLowerCamel" });
   }
 }
+
+interface FunctionCandidate {
+  readonly binding: TSESLint.Scope.Variable | null;
+  readonly functionNode: CandidateFunction;
+  readonly globalVariable: boolean;
+  readonly name: TSESTree.Identifier;
+  readonly variable: boolean;
+}
+
+interface ClassificationState {
+  readonly jsxBindings: ReadonlySet<TSESLint.Scope.Variable>;
+  readonly recordedReturns: ReadonlyMap<
+    CandidateFunction,
+    ReadonlyArray<TSESTree.Expression | null>
+  >;
+}
+
+const CONSTANT_CASE_PATTERN = /^[A-Z][A-Z0-9_]*$/;
 
 function isComponent(
   sourceCode: Readonly<TSESLint.SourceCode>,

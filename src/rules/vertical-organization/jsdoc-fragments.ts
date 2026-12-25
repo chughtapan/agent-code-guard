@@ -7,9 +7,6 @@ import type { TSESLint, TSESTree } from "@typescript-eslint/utils";
 import { type Block, type Line, parse, type Spec } from "comment-parser";
 import { type AttachedCandidates, attachmentFor } from "./jsdoc-attachments.js";
 
-/** Categorizes a JSDoc description by its physical source. */
-type DescriptionKind = "block" | "tag";
-
 /** Locates one prose description within a JSDoc block. */
 export interface DescriptionSpan {
   readonly kind: DescriptionKind;
@@ -20,13 +17,8 @@ export interface DescriptionSpan {
   readonly loc: TSESTree.SourceLocation;
 }
 
-/** Represents one parsed JSDoc tag. */
-interface ParsedJsdocTag {
-  readonly tag: string;
-  readonly name: string;
-  readonly loc: TSESTree.SourceLocation;
-  readonly description?: DescriptionSpan;
-}
+/** Categorizes a JSDoc description by its physical source. */
+type DescriptionKind = "block" | "tag";
 
 /** Represents the parsed structure and attachment of one JSDoc block. */
 export interface ParsedJsdocBlock {
@@ -36,33 +28,12 @@ export interface ParsedJsdocBlock {
   readonly attachment?: AttachedCandidates;
 }
 
-const TOKEN_FIELDS = [
-  "start",
-  "delimiter",
-  "postDelimiter",
-  "tag",
-  "postTag",
-  "type",
-  "postType",
-  "name",
-  "postName",
-  "description",
-  "end",
-  "lineEnd",
-] as const;
-
-const NAMED_TAGS = new Set(["param", "arg", "argument", "property", "prop"]);
-
-/** Associates a parser line with source ranges for its physical token fields. */
-interface MappedLine {
-  readonly line: Line;
-  readonly ranges: Readonly<Record<(typeof TOKEN_FIELDS)[number], readonly [number, number]>>;
-}
-
-/** Holds one description fragment and its source location. */
-interface Piece {
-  readonly text: string;
-  readonly range: readonly [number, number];
+/** Represents one parsed JSDoc tag. */
+interface ParsedJsdocTag {
+  readonly tag: string;
+  readonly name: string;
+  readonly loc: TSESTree.SourceLocation;
+  readonly description?: DescriptionSpan;
 }
 
 /**
@@ -141,11 +112,38 @@ function mapLines(source: string, token: TSESLint.AST.Token, block: Block): read
   });
 }
 
+const TOKEN_FIELDS = [
+  "start",
+  "delimiter",
+  "postDelimiter",
+  "tag",
+  "postTag",
+  "type",
+  "postType",
+  "name",
+  "postName",
+  "description",
+  "end",
+  "lineEnd",
+] as const;
+
+/** Associates a parser line with source ranges for its physical token fields. */
+interface MappedLine {
+  readonly line: Line;
+  readonly ranges: Readonly<Record<(typeof TOKEN_FIELDS)[number], readonly [number, number]>>;
+}
+
 function descriptionPiece(mapped: MappedLine): Piece {
   return {
     text: mapped.line.tokens.description,
     range: mapped.ranges.description,
   };
+}
+
+/** Holds one description fragment and its source location. */
+interface Piece {
+  readonly text: string;
+  readonly range: readonly [number, number];
 }
 
 function blockDescription(
@@ -191,6 +189,8 @@ function tagDescription(
       ];
   return spanFromPieces(sourceCode, "tag", spec.tag, NAMED_TAGS.has(spec.tag) ? spec.name : undefined, pieces);
 }
+
+const NAMED_TAGS = new Set(["param", "arg", "argument", "property", "prop"]);
 
 // eslint-disable-next-line max-params -- A span is defined by these five distinct parser dimensions.
 function spanFromPieces(

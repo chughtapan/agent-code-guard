@@ -6,16 +6,16 @@ import { AST_NODE_TYPES, type TSESTree } from "@typescript-eslint/utils";
 import { createRule } from "../../utils/create-rule.js";
 import { PRINCIPLE_URL } from "../../utils/principles.js";
 
+function isHandlerFile(filename: string): boolean {
+  return HANDLER_FILE_PATTERNS.some((pattern) => pattern.test(filename));
+}
+
 const HANDLER_FILE_PATTERNS = [
   /(^|[\\/])handlers?[\\/]/,
   /(^|[\\/])routes?[\\/]/,
   /[-.]handler\.[cm]?[jt]sx?$/,
   /[-.]route\.[cm]?[jt]sx?$/,
 ];
-
-function isHandlerFile(filename: string): boolean {
-  return HANDLER_FILE_PATTERNS.some((pattern) => pattern.test(filename));
-}
 
 function isEffectGenCall(node: TSESTree.Node): node is TSESTree.CallExpression {
   if (node.type !== AST_NODE_TYPES.CallExpression) {

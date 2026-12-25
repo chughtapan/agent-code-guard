@@ -12,8 +12,6 @@ import {
 import { PRINCIPLE_URL } from "../utils/principles.js";
 import { isUnshadowedGlobal } from "../utils/unshadowed-global.js";
 
-const NUMBER_NAMESPACE: ReadonlySet<string> = new Set(["Number"]);
-
 function isNumericParserCall(
   sourceCode: Readonly<TSESLint.SourceCode>,
   node: TSESTree.CallExpression,
@@ -50,6 +48,8 @@ function isNumberNamespaceCall(
   );
   return call?.method === name;
 }
+
+const NUMBER_NAMESPACE: ReadonlySet<string> = new Set(["Number"]);
 
 function isGlobalThisCall(
   sourceCode: Readonly<TSESLint.SourceCode>,
@@ -123,21 +123,6 @@ export const noUnsafeNumericCoercion = createRule({
   },
 });
 
-const OBJECT_PROTOTYPE_MUTATION_METHODS: ReadonlySet<string> = new Set([
-  "assign",
-  "defineProperties",
-  "defineProperty",
-]);
-const REFLECT_PROTOTYPE_MUTATION_METHODS: ReadonlySet<string> = new Set([
-  "defineProperty",
-  "deleteProperty",
-  "set",
-]);
-const PROTOTYPE_MUTATION_NAMESPACES: ReadonlySet<string> = new Set([
-  "Object",
-  "Reflect",
-]);
-
 function isPrototypeMutationCall(
   sourceCode: Readonly<TSESLint.SourceCode>,
   node: TSESTree.CallExpression,
@@ -152,6 +137,11 @@ function isPrototypeMutationCall(
   }
   return isSetPrototypeOf(call) || isPrototypeTargetMutation(call, node);
 }
+
+const PROTOTYPE_MUTATION_NAMESPACES: ReadonlySet<string> = new Set([
+  "Object",
+  "Reflect",
+]);
 
 function isSetPrototypeOf(call: GlobalStaticCallReference): boolean {
   if (call.method !== "setPrototypeOf") {
@@ -176,6 +166,17 @@ function supportsPrototypeTargetMutation(call: GlobalStaticCallReference): boole
   }
   return false;
 }
+
+const OBJECT_PROTOTYPE_MUTATION_METHODS: ReadonlySet<string> = new Set([
+  "assign",
+  "defineProperties",
+  "defineProperty",
+]);
+const REFLECT_PROTOTYPE_MUTATION_METHODS: ReadonlySet<string> = new Set([
+  "defineProperty",
+  "deleteProperty",
+  "set",
+]);
 
 function firstArgumentTargetsPrototype(node: TSESTree.CallExpression): boolean {
   const target = node.arguments[0];
