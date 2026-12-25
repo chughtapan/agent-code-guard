@@ -86,6 +86,7 @@ another formatter independently.
 | [`tag-discriminant`](docs/rules/effect/tag-discriminant.md) | Manual `_tag` checks on Effect-flavored tagged unions (`Effect`, `Either`, `Option`, `Cause`, `Exit`, `Data.TaggedError`, …); type-aware through the main presets |
 | [`gen-finally`](docs/rules/effect/scope/gen-finally.md) | `try/finally` inside a generator passed to `Effect.gen` / `Effect.fn` / `Effect.fnUntraced`, where the `finally` block is skipped when a yielded effect fails |
 | [`no-effect-error-coalescing`](docs/rules/effect/no-effect-error-coalescing.md) | `Effect.mapError` / `catchAll` wrappers that collapse typed error variants into one broad error |
+| [`prefer-yield-over-sequencing-combinators`](docs/rules/effect/control-flow/prefer-yield-over-sequencing-combinators.md) | `Effect.flatMap` / `andThen` / `zipRight` / `zipLeft` / `tap` / `as` / `asVoid`, called directly or inside `.pipe(...)`, where `yield*` statements in a generator state the same steps one per line; `strict` only |
 
 ### Manual algebra
 
@@ -198,7 +199,7 @@ separately. Knip is bundled as the `agent-code-guard-knip` bin.
 The import alias (e.g., `guard` in the example above) is your choice; adjust the `<import>.configs.*` path accordingly. Access presets via your import identifier:
 
 - `<import>.configs.recommended` — type-aware application source. Flat-config fragment with bundled parser, `projectService`, plugins, settings, and blocking rules. Enforces Google TypeScript Style, stricter Agent Code Guard rules, export JSDoc, and SonarJS.
-- `<import>.configs.strict` — `recommended` plus strict complexity budgets (`complexity`, `max-depth`, `max-lines`, `max-lines-per-function`, `max-statements`, cognitive complexity, nested control flow, and related limits).
+- `<import>.configs.strict` — `recommended` plus strict complexity budgets (`complexity`, `max-depth`, `max-lines`, `max-lines-per-function`, `max-statements`, cognitive complexity, nested control flow, and related limits). Also enables `prefer-yield-over-sequencing-combinators`.
 - `<import>.configs.integrationTests.rules` — integration-test glob only. Enforces `no-vitest-mocks` so integration tests actually hit real dependencies.
 - `<import>.configs.documentation` — composable export-documentation fragment. The same full top-level export JSDoc contract already appears in both main presets.
 

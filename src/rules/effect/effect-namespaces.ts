@@ -2,8 +2,12 @@
  * @file Shared knowledge about the `effect` package's namespace surface.
  * Used by the prefer-effect-platform and tag-discriminant rules to
  * distinguish Effect-runtime imports and Effect-flavored types from
- * unrelated user code.
+ * unrelated user code, and by the control-flow rules to resolve a call
+ * to the `Effect` module it was imported from.
  */
+
+import { AST_NODE_TYPES, TSESLint, type TSESTree } from "@typescript-eslint/utils";
+import { getStaticMemberExpression } from "../utils/ast-refinement/index.js";
 
 /**
  * Top-level namespaces from the `effect` package that don't pull in an
@@ -82,3 +86,100 @@ const EFFECT_TAGGED_TYPE_NAMES: readonly string[] = [
 export const EFFECT_TAGGED_TYPE_PATTERN = new RegExp(
   `\\b(?:${EFFECT_TAGGED_TYPE_NAMES.join("|")})\\b`,
 );
+
+interface ScopeLookup {
+  getScope(node: TSESTree.Node): TSESLint.Scope.Scope;
+}
+
+interface ImportBinding {
+  readonly clause: TSESTree.ImportClause;
+  readonly source: string;
+}
+
+const EFFECT_PACKAGE = "effect";
+const EFFECT_MODULE = "effect/Effect";
+
+/**
+ * Names the member of the `effect` package's `Effect` module that an
+ * expression refers to. Follows the import binding, so `Effect.map`,
+ * an aliased `E.map`, `fx.Effect.map` on a package namespace import,
+ * and `map` imported from `effect/Effect` all resolve to `"map"`. An
+ * object that is merely named `Effect` does not resolve.
+ * @param sourceCode The current file's scope manager.
+ * @param node The expression that may refer to an `Effect` module member.
+ * @returns The member name, or `null` when the expression is something else.
+ */
+export function effectModuleMemberName(sourceCode: ScopeLookup, node: TSESTree.Node): string | null {
+  if (node.type === AST_NODE_TYPES.Identifier) {
+    return namedImportFrom(sourceCode, node, EFFECT_MODULE);
+  }
+  const member = getStaticMemberExpression(node);
+  if (member === null || !isEffectModule(sourceCode, member.object)) {
+    return null;
+  }
+  return member.property.name;
+}
+
+function isEffectModule(sourceCode: ScopeLookup, node: TSESTree.Expression): boolean {
+  if (node.type === AST_NODE_TYPES.Identifier) {
+    return (
+      namedImportFrom(sourceCode, node, EFFECT_PACKAGE) === "Effect" ||
+      isNamespaceImportOf(sourceCode, node, EFFECT_MODULE)
+    );
+  }
+  const member = getStaticMemberExpression(node);
+  return (
+    member !== null &&
+    member.property.name === "Effect" &&
+    member.object.type === AST_NODE_TYPES.Identifier &&
+    isNamespaceImportOf(sourceCode, member.object, EFFECT_PACKAGE)
+  );
+}
+
+function namedImportFrom(
+  sourceCode: ScopeLookup,
+  identifier: TSESTree.Identifier,
+  source: string,
+): string | null {
+  const binding = importBinding(sourceCode, identifier);
+  if (binding?.source !== source || binding.clause.type !== AST_NODE_TYPES.ImportSpecifier) {
+    return null;
+  }
+  const { imported } = binding.clause;
+  return imported.type === AST_NODE_TYPES.Identifier ? imported.name : imported.value;
+}
+
+function isNamespaceImportOf(
+  sourceCode: ScopeLookup,
+  identifier: TSESTree.Identifier,
+  source: string,
+): boolean {
+  const binding = importBinding(sourceCode, identifier);
+  return (
+    binding?.source === source && binding.clause.type === AST_NODE_TYPES.ImportNamespaceSpecifier
+  );
+}
+
+function importBinding(sourceCode: ScopeLookup, identifier: TSESTree.Identifier): ImportBinding | null {
+  let scope: TSESLint.Scope.Scope | null = sourceCode.getScope(identifier);
+  while (scope !== null) {
+    const variable = scope.set.get(identifier.name);
+    if (variable !== undefined) {
+      return importClause(variable);
+    }
+    scope = scope.upper;
+  }
+  return null;
+}
+
+function importClause(variable: TSESLint.Scope.Variable): ImportBinding | null {
+  const definition = variable.defs[0];
+  if (
+    definition?.type !== TSESLint.Scope.DefinitionType.ImportBinding ||
+    definition.parent.type !== AST_NODE_TYPES.ImportDeclaration ||
+    definition.node.type === AST_NODE_TYPES.TSImportEqualsDeclaration
+  ) {
+    return null;
+  }
+  return { clause: definition.node, source: definition.parent.source.value };
+}

@@ -38,6 +38,13 @@ it("strict preset bundles SonarJS and strict complexity rules", () => {
   });
 });
 
+it("only the strict preset asks for yield* statements over sequencing combinators", () => {
+  const ruleId = "agent-code-guard/prefer-yield-over-sequencing-combinators";
+  expect(plugin.rules).toHaveProperty("prefer-yield-over-sequencing-combinators");
+  expect(plugin.configs.strict.rules).toHaveProperty(ruleId, "error");
+  expect(plugin.configs.recommended.rules).not.toHaveProperty(ruleId);
+});
+
 it("recommended preset requires Google-style JSDoc on every top-level export", () => {
   expect(packageJson.dependencies).toHaveProperty("eslint-plugin-jsdoc");
   expect(plugin.configs.recommended.plugins).toHaveProperty("jsdoc");
@@ -126,7 +133,7 @@ it("registers exactly the published rule surface", () => {
     "prefer-stepdown-function-order",
     "require-stable-file-shell",
   ]);
-  expect(Object.keys(plugin.rules)).toHaveLength(64);
+  expect(Object.keys(plugin.rules)).toHaveLength(65);
 });
 
 it("does not expose the removed TypeScript quality-gate rule", () => {
