@@ -1,5 +1,31 @@
 # Changelog
 
+## [0.0.25] - 2026-12-24
+
+### Added
+
+- `prefer-yield-over-sequencing-combinators`, enforcing at `error` in `strict`.
+  The plugin's public surface goes from 64 rules to 65. It reports
+  `Effect.flatMap`, `andThen`, `zipRight`, `zipLeft`, `tap` and `as`, called
+  directly or passed to `pipe`, where `yield*` statements in a generator state
+  the same steps one per line. `Effect.map`, `Effect.asVoid` and policy
+  combinators such as `retry`, `timeout` and `catchTag` are left alone.
+
+### Changed
+
+- `prefer-stepdown-function-order` accepts a helper that two or more functions
+  call above, between or below its callers, and an exported function below
+  internal ones when an earlier function calls it. A callee above its only
+  caller is still reported.
+- `no-unsafe-parameter-defaults` allows a plain rename in a destructured object
+  parameter, such as `{ message: fields }`. It reported every non-shorthand
+  property. An effectful default is now also reported when the destructured
+  parameter itself has a default.
+- `no-conditional-chaining` accepts an optional or nullable value passed to a
+  module-level `const` or function declaration in the same file that resolves
+  it. A callee that passes the value on, including from a nested function, is
+  still reported.
+
 ## [0.0.24] - 2026-11-19
 
 ### Added
