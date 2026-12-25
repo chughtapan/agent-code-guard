@@ -18,14 +18,6 @@ const SIZES = {
   xlarge: { files: 5_000, filesPerFolder: 25, projectService: false },
 } as const;
 
-type SizeName = keyof typeof SIZES;
-
-interface FileSpec {
-  readonly relPath: string;
-  readonly imports: readonly string[];
-  readonly exportNames: readonly string[];
-}
-
 const fileBodyOverride = new Map<string, string>();
 
 function main(): void {
@@ -45,6 +37,8 @@ function main(): void {
 function isSizeName(value: string): value is SizeName {
   return value in SIZES;
 }
+
+type SizeName = keyof typeof SIZES;
 
 function generateFixture(size: SizeName): string {
   const fixtureDir = path.join(FIXTURES_ROOT, size);
@@ -75,6 +69,12 @@ function planFiles(size: SizeName): readonly FileSpec[] {
   const rng = mulberry32(1729 + files);
   const moduleSpecs = planModuleFiles(files, filesPerFolder, rng);
   return [...moduleSpecs, ...planFolderIndexFiles(moduleSpecs, folderCount)];
+}
+
+interface FileSpec {
+  readonly relPath: string;
+  readonly imports: readonly string[];
+  readonly exportNames: readonly string[];
 }
 
 function mulberry32(seed: number): () => number {

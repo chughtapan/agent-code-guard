@@ -6,8 +6,6 @@
 import type { TSESLint } from "@typescript-eslint/utils";
 import { googleNamingConventionRule } from "./naming-rule-entry.js";
 
-type RuleEntry = TSESLint.Linter.RuleEntry;
-
 /**
  * TypeScript-ESLint rules that enforce type-system and typed semantic clauses.
  */
@@ -152,12 +150,12 @@ export const googleTypeScriptRuleEntries: Record<string, RuleEntry> = {
     "error",
     {
       allowNamedExports: true,
-      classes: true,
+      classes: false,
       enums: true,
       functions: false,
       ignoreTypeReferences: true,
       typedefs: false,
-      variables: true,
+      variables: false,
     },
   ],
   "@typescript-eslint/no-useless-constructor": "error",
@@ -233,3 +231,5 @@ export const googleTypeScriptRuleEntries: Record<string, RuleEntry> = {
   ],
   "@typescript-eslint/use-unknown-in-catch-callback-variable": "error",
 };
+
+type RuleEntry = TSESLint.Linter.RuleEntry;

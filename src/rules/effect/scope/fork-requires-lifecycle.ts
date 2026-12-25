@@ -8,6 +8,47 @@ import { PRINCIPLE_URL } from "../../utils/principles.js";
 
 const FORK_METHODS = new Set(["fork"]);
 
+/**
+ * Enforces the `fork-requires-lifecycle` Agent Code Guard rule.
+ */
+export const forkRequiresLifecycle = createRule({
+  name: "fork-requires-lifecycle",
+  meta: {
+    type: "problem",
+    docs: {
+      description:
+        "`Effect.fork` without a tied lifecycle (interrupt, join, scope) leaks the fiber; orphan fibers escape the typed error channel.",
+      url: PRINCIPLE_URL.ERRORS_ARE_TYPED,
+    },
+    messages: {
+      forkResultDiscarded:
+        "Effect.{{method}} result discarded; capture the Fiber to await/interrupt it, or use Effect.forkScoped (auto-interrupt on scope close) / Effect.forkDaemon (long-lived).",
+    },
+    schema: [],
+    fixable: undefined,
+    hasSuggestions: false,
+  },
+  defaultOptions: [],
+  create(context) {
+    return {
+      CallExpression(node) {
+        const method = effectForkCall(node);
+        if (method === null) {
+          return;
+        }
+        if (!isResultDiscarded(node)) {
+          return;
+        }
+        context.report({
+          node,
+          messageId: "forkResultDiscarded",
+          data: { method },
+        });
+      },
+    };
+  },
+});
+
 function effectForkCall(node: TSESTree.CallExpression): string | null {
   if (node.callee.type !== AST_NODE_TYPES.MemberExpression) {
     return null;
@@ -49,44 +90,3 @@ function isResultDiscarded(node: TSESTree.CallExpression): boolean {
   }
   return false;
 }
-
-/**
- * Enforces the `fork-requires-lifecycle` Agent Code Guard rule.
- */
-export const forkRequiresLifecycle = createRule({
-  name: "fork-requires-lifecycle",
-  meta: {
-    type: "problem",
-    docs: {
-      description:
-        "`Effect.fork` without a tied lifecycle (interrupt, join, scope) leaks the fiber; orphan fibers escape the typed error channel.",
-      url: PRINCIPLE_URL.ERRORS_ARE_TYPED,
-    },
-    messages: {
-      forkResultDiscarded:
-        "Effect.{{method}} result discarded; capture the Fiber to await/interrupt it, or use Effect.forkScoped (auto-interrupt on scope close) / Effect.forkDaemon (long-lived).",
-    },
-    schema: [],
-    fixable: undefined,
-    hasSuggestions: false,
-  },
-  defaultOptions: [],
-  create(context) {
-    return {
-      CallExpression(node) {
-        const method = effectForkCall(node);
-        if (method === null) {
-          return;
-        }
-        if (!isResultDiscarded(node)) {
-          return;
-        }
-        context.report({
-          node,
-          messageId: "forkResultDiscarded",
-          data: { method },
-        });
-      },
-    };
-  },
-});

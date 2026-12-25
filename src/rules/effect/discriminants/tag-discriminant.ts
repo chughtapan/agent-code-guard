@@ -12,53 +12,6 @@ import { EFFECT_TAGGED_TYPE_PATTERN } from "../effect-namespaces.js";
 
 const EQUALITY_OPERATORS = new Set(["==", "===", "!=", "!=="]);
 
-interface TagComparison {
-  readonly tagAccess: TSESTree.Node;
-  readonly receiver: TSESTree.Node;
-  readonly comparedValue: TSESTree.Node;
-}
-
-function reportableTagComparison(node: TSESTree.BinaryExpression): TagComparison | null {
-  const comparison = tagComparison(node);
-  if (comparison === null) {
-    return null;
-  }
-  if (resolveStringLiteral(comparison.comparedValue) === null) {
-    return null;
-  }
-  return comparison;
-}
-
-function tagComparison(node: TSESTree.BinaryExpression): TagComparison | null {
-  if (!EQUALITY_OPERATORS.has(node.operator)) {
-    return null;
-  }
-  const leftTag = getTagAccess(node.left);
-  const rightTag = getTagAccess(node.right);
-  if (leftTag !== null && rightTag === null) {
-    return { tagAccess: leftTag, receiver: leftTag.object, comparedValue: node.right };
-  }
-  if (rightTag !== null && leftTag === null) {
-    return { tagAccess: rightTag, receiver: rightTag.object, comparedValue: node.left };
-  }
-  return null;
-}
-
-function resolveStringLiteral(node: TSESTree.Node | null): string | null {
-  return resolveStringLiteralValue(node);
-}
-
-function typeMentionsEffectTagged(type: ts.Type, checker: ts.TypeChecker): boolean {
-  const typeString = checker.typeToString(type);
-  if (EFFECT_TAGGED_TYPE_PATTERN.test(typeString)) {
-    return true;
-  }
-  if (type.isUnion()) {
-    return type.types.some((member) => typeMentionsEffectTagged(member, checker));
-  }
-  return false;
-}
-
 /**
  * Enforces the `tag-discriminant` Agent Code Guard rule.
  */
@@ -131,3 +84,50 @@ export const tagDiscriminant = createRule({
     };
   },
 });
+
+function reportableTagComparison(node: TSESTree.BinaryExpression): TagComparison | null {
+  const comparison = tagComparison(node);
+  if (comparison === null) {
+    return null;
+  }
+  if (resolveStringLiteral(comparison.comparedValue) === null) {
+    return null;
+  }
+  return comparison;
+}
+
+interface TagComparison {
+  readonly tagAccess: TSESTree.Node;
+  readonly receiver: TSESTree.Node;
+  readonly comparedValue: TSESTree.Node;
+}
+
+function tagComparison(node: TSESTree.BinaryExpression): TagComparison | null {
+  if (!EQUALITY_OPERATORS.has(node.operator)) {
+    return null;
+  }
+  const leftTag = getTagAccess(node.left);
+  const rightTag = getTagAccess(node.right);
+  if (leftTag !== null && rightTag === null) {
+    return { tagAccess: leftTag, receiver: leftTag.object, comparedValue: node.right };
+  }
+  if (rightTag !== null && leftTag === null) {
+    return { tagAccess: rightTag, receiver: rightTag.object, comparedValue: node.left };
+  }
+  return null;
+}
+
+function resolveStringLiteral(node: TSESTree.Node | null): string | null {
+  return resolveStringLiteralValue(node);
+}
+
+function typeMentionsEffectTagged(type: ts.Type, checker: ts.TypeChecker): boolean {
+  const typeString = checker.typeToString(type);
+  if (EFFECT_TAGGED_TYPE_PATTERN.test(typeString)) {
+    return true;
+  }
+  if (type.isUnion()) {
+    return type.types.some((member) => typeMentionsEffectTagged(member, checker));
+  }
+  return false;
+}

@@ -14,6 +14,132 @@ import { isUnshadowedGlobal } from "../utils/unshadowed-global.js";
 
 const NUMBER_NAMESPACE: ReadonlySet<string> = new Set(["Number"]);
 
+/**
+ * Rejects implicit or ambiguous string-to-number conversion.
+ */
+export const noUnsafeNumericCoercion = createRule({
+  name: "no-unsafe-numeric-coercion",
+  meta: {
+    type: "problem",
+    docs: {
+      description:
+        "Explicit Number conversion plus NaN validation avoids partial parsing and unary-plus coercion surprises.",
+      url: PRINCIPLE_URL.VALIDATE_AT_BOUNDARY,
+    },
+    messages: {
+      parseFloat: "Do not use parseFloat; use Number(value) and explicitly validate NaN.",
+      parseInt:
+        "Use parseInt only for a validated non-base-10 conversion with an explicit literal radix.",
+      unaryPlus: "Do not coerce with unary `+`; use Number(value) and explicitly validate NaN.",
+    },
+    schema: [],
+    fixable: undefined,
+    hasSuggestions: false,
+  },
+  defaultOptions: [],
+  create(context) {
+    const sourceCode = context.sourceCode;
+    return {
+      CallExpression(node) {
+        if (isNumericParserCall(sourceCode, node, "parseFloat")) {
+          context.report({ node, messageId: "parseFloat" });
+          return;
+        }
+        if (!isNumericParserCall(sourceCode, node, "parseInt")) {
+          return;
+        }
+        const radix = node.arguments[1];
+        if (radix?.type !== AST_NODE_TYPES.SpreadElement && isValidNonDecimalRadix(radix)) {
+          return;
+        }
+        context.report({ node, messageId: "parseInt" });
+      },
+      UnaryExpression(node) {
+        if (node.operator === "+") {
+          context.report({ node, messageId: "unaryPlus" });
+        }
+      },
+    };
+  },
+});
+
+const OBJECT_PROTOTYPE_MUTATION_METHODS: ReadonlySet<string> = new Set([
+  "assign",
+  "defineProperties",
+  "defineProperty",
+]);
+
+const REFLECT_PROTOTYPE_MUTATION_METHODS: ReadonlySet<string> = new Set([
+  "defineProperty",
+  "deleteProperty",
+  "set",
+]);
+
+const PROTOTYPE_MUTATION_NAMESPACES: ReadonlySet<string> = new Set([
+  "Object",
+  "Reflect",
+]);
+
+/**
+ * Rejects prototype mutation and prototype-targeted property definition.
+ */
+export const noPrototypeManipulation = createRule({
+  name: "no-prototype-manipulation",
+  meta: {
+    type: "problem",
+    docs: {
+      description:
+        "Prototype mutation changes behavior outside the local type contract and can modify builtins globally.",
+      url: PRINCIPLE_URL.TYPES_BEAT_TESTS,
+    },
+    messages: {
+      prototype:
+        "Do not assign to or mutate prototypes; declare behavior in classes or plain objects.",
+    },
+    schema: [],
+    fixable: undefined,
+    hasSuggestions: false,
+  },
+  defaultOptions: [],
+  create(context) {
+    const sourceCode = context.sourceCode;
+    return {
+      AssignmentExpression(node) {
+        if (node.left.type === AST_NODE_TYPES.MemberExpression && targetsPrototype(node.left)) {
+          context.report({ node, messageId: "prototype" });
+        }
+      },
+      CallExpression(node) {
+        if (isPrototypeMutationCall(sourceCode, node)) {
+          context.report({ node, messageId: "prototype" });
+        }
+      },
+      Property(node) {
+        if (isObjectLiteralPrototypeSetter(node)) {
+          context.report({ node, messageId: "prototype" });
+        }
+      },
+      UnaryExpression(node) {
+        if (
+          node.operator === "delete" &&
+          node.argument.type === AST_NODE_TYPES.MemberExpression &&
+          targetsPrototype(node.argument)
+        ) {
+          context.report({ node, messageId: "prototype" });
+        }
+      },
+      UpdateExpression(node) {
+        if (
+          node.argument.type === AST_NODE_TYPES.MemberExpression &&
+          targetsPrototype(node.argument)
+        ) {
+          context.report({ node, messageId: "prototype" });
+        }
+      },
+    };
+  },
+});
+
 function isNumericParserCall(
   sourceCode: Readonly<TSESLint.SourceCode>,
   node: TSESTree.CallExpression,
@@ -73,70 +199,6 @@ function isValidNonDecimalRadix(node?: TSESTree.Expression): boolean {
   }
   return Number.isInteger(node.value) && node.value >= 2 && node.value <= 36 && node.value !== 10;
 }
-
-/**
- * Rejects implicit or ambiguous string-to-number conversion.
- */
-export const noUnsafeNumericCoercion = createRule({
-  name: "no-unsafe-numeric-coercion",
-  meta: {
-    type: "problem",
-    docs: {
-      description:
-        "Explicit Number conversion plus NaN validation avoids partial parsing and unary-plus coercion surprises.",
-      url: PRINCIPLE_URL.VALIDATE_AT_BOUNDARY,
-    },
-    messages: {
-      parseFloat: "Do not use parseFloat; use Number(value) and explicitly validate NaN.",
-      parseInt:
-        "Use parseInt only for a validated non-base-10 conversion with an explicit literal radix.",
-      unaryPlus: "Do not coerce with unary `+`; use Number(value) and explicitly validate NaN.",
-    },
-    schema: [],
-    fixable: undefined,
-    hasSuggestions: false,
-  },
-  defaultOptions: [],
-  create(context) {
-    const sourceCode = context.sourceCode;
-    return {
-      CallExpression(node) {
-        if (isNumericParserCall(sourceCode, node, "parseFloat")) {
-          context.report({ node, messageId: "parseFloat" });
-          return;
-        }
-        if (!isNumericParserCall(sourceCode, node, "parseInt")) {
-          return;
-        }
-        const radix = node.arguments[1];
-        if (radix?.type !== AST_NODE_TYPES.SpreadElement && isValidNonDecimalRadix(radix)) {
-          return;
-        }
-        context.report({ node, messageId: "parseInt" });
-      },
-      UnaryExpression(node) {
-        if (node.operator === "+") {
-          context.report({ node, messageId: "unaryPlus" });
-        }
-      },
-    };
-  },
-});
-
-const OBJECT_PROTOTYPE_MUTATION_METHODS: ReadonlySet<string> = new Set([
-  "assign",
-  "defineProperties",
-  "defineProperty",
-]);
-const REFLECT_PROTOTYPE_MUTATION_METHODS: ReadonlySet<string> = new Set([
-  "defineProperty",
-  "deleteProperty",
-  "set",
-]);
-const PROTOTYPE_MUTATION_NAMESPACES: ReadonlySet<string> = new Set([
-  "Object",
-  "Reflect",
-]);
 
 function isPrototypeMutationCall(
   sourceCode: Readonly<TSESLint.SourceCode>,
@@ -226,63 +288,3 @@ function isPrototypeSetterKey(node: TSESTree.Property["key"]): boolean {
   }
   return node.type === AST_NODE_TYPES.Literal && node.value === "__proto__";
 }
-
-/**
- * Rejects prototype mutation and prototype-targeted property definition.
- */
-export const noPrototypeManipulation = createRule({
-  name: "no-prototype-manipulation",
-  meta: {
-    type: "problem",
-    docs: {
-      description:
-        "Prototype mutation changes behavior outside the local type contract and can modify builtins globally.",
-      url: PRINCIPLE_URL.TYPES_BEAT_TESTS,
-    },
-    messages: {
-      prototype:
-        "Do not assign to or mutate prototypes; declare behavior in classes or plain objects.",
-    },
-    schema: [],
-    fixable: undefined,
-    hasSuggestions: false,
-  },
-  defaultOptions: [],
-  create(context) {
-    const sourceCode = context.sourceCode;
-    return {
-      AssignmentExpression(node) {
-        if (node.left.type === AST_NODE_TYPES.MemberExpression && targetsPrototype(node.left)) {
-          context.report({ node, messageId: "prototype" });
-        }
-      },
-      CallExpression(node) {
-        if (isPrototypeMutationCall(sourceCode, node)) {
-          context.report({ node, messageId: "prototype" });
-        }
-      },
-      Property(node) {
-        if (isObjectLiteralPrototypeSetter(node)) {
-          context.report({ node, messageId: "prototype" });
-        }
-      },
-      UnaryExpression(node) {
-        if (
-          node.operator === "delete" &&
-          node.argument.type === AST_NODE_TYPES.MemberExpression &&
-          targetsPrototype(node.argument)
-        ) {
-          context.report({ node, messageId: "prototype" });
-        }
-      },
-      UpdateExpression(node) {
-        if (
-          node.argument.type === AST_NODE_TYPES.MemberExpression &&
-          targetsPrototype(node.argument)
-        ) {
-          context.report({ node, messageId: "prototype" });
-        }
-      },
-    };
-  },
-});

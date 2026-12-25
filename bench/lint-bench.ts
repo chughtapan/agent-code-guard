@@ -15,40 +15,6 @@ const TSX_BIN = path.join(REPO_ROOT, "node_modules/.bin/tsx");
 // eslint-disable-next-line agent-code-guard/no-process-env-at-runtime -- Boundary read: lint-one subprocesses must inherit this process's environment, and there is no config layer between a CLI benchmark and spawnSync.
 const PARENT_ENV = process.env;
 
-interface Target {
-  readonly name: string;
-  readonly cwd: string;
-  readonly patterns: string;
-}
-
-interface BenchOptions {
-  readonly subprocesses: number;
-  readonly repeats: number;
-  readonly writeBaseline: boolean;
-  readonly only: string | null;
-}
-
-interface SubprocessResult {
-  readonly coldMs: number;
-  readonly warmMs: readonly number[];
-  readonly diagnostics: number;
-  readonly diagnosticsHash: string;
-  readonly peakRssBytes: number;
-}
-
-interface TargetResult {
-  readonly target: string;
-  readonly coldMsMedian: number;
-  readonly coldMsMin: number;
-  readonly coldMsMax: number;
-  readonly warmMsMedian: number;
-  readonly warmMsMin: number;
-  readonly warmMsMax: number;
-  readonly diagnostics: number;
-  readonly diagnosticsHash: string;
-  readonly peakRssMB: number;
-}
-
 function main(): void {
   const opts = parseOptions(process.argv.slice(2));
   const targets = collectTargets(opts.only);
@@ -81,6 +47,19 @@ function main(): void {
   }
 }
 
+interface TargetResult {
+  readonly target: string;
+  readonly coldMsMedian: number;
+  readonly coldMsMin: number;
+  readonly coldMsMax: number;
+  readonly warmMsMedian: number;
+  readonly warmMsMin: number;
+  readonly warmMsMax: number;
+  readonly diagnostics: number;
+  readonly diagnosticsHash: string;
+  readonly peakRssMB: number;
+}
+
 function parseOptions(argv: readonly string[]): BenchOptions {
   let subprocesses = 3;
   let repeats = 4;
@@ -108,6 +87,13 @@ function parseOptions(argv: readonly string[]): BenchOptions {
   return { subprocesses, repeats, writeBaseline, only };
 }
 
+interface BenchOptions {
+  readonly subprocesses: number;
+  readonly repeats: number;
+  readonly writeBaseline: boolean;
+  readonly only: string | null;
+}
+
 function parseCount(flag: string, value: string): number {
   const count = Number(value);
   if (!Number.isInteger(count)) {
@@ -127,6 +113,12 @@ function collectTargets(only: string | null): Target[] {
   }
   all.push({ name: "self", cwd: REPO_ROOT, patterns: "src/**/*.ts" });
   return only === null ? all : all.filter((t) => t.name === only);
+}
+
+interface Target {
+  readonly name: string;
+  readonly cwd: string;
+  readonly patterns: string;
 }
 
 function benchTarget(target: Target, opts: BenchOptions): TargetResult {
@@ -186,6 +178,14 @@ function runOnce(target: Target, repeats: number): SubprocessResult {
     fail(`lint-one emitted a non-object measurement for ${target.name}`);
   }
   return toSubprocessResult(parsed);
+}
+
+interface SubprocessResult {
+  readonly coldMs: number;
+  readonly warmMs: readonly number[];
+  readonly diagnostics: number;
+  readonly diagnosticsHash: string;
+  readonly peakRssBytes: number;
 }
 
 function median(values: readonly number[]): number {

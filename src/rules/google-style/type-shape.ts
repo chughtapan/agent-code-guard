@@ -7,28 +7,11 @@ import { AST_NODE_TYPES, type TSESTree } from "@typescript-eslint/utils";
 import { createRule } from "../utils/create-rule.js";
 import { PRINCIPLE_URL } from "../utils/principles.js";
 
-function isUndefinedType(node: TSESTree.TypeNode): boolean {
-  return node.type === AST_NODE_TYPES.TSUndefinedKeyword;
-}
-
-function isUndefinedUnion(node: TSESTree.TypeNode): boolean {
-  if (node.type !== AST_NODE_TYPES.TSUnionType) {
-    return false;
-  }
-  return node.types.some(isUndefinedType);
-}
-
-function containsNullishUnion(node: TSESTree.TypeNode): boolean {
-  if (node.type !== AST_NODE_TYPES.TSUnionType) {
-    return false;
-  }
-  return node.types.some(
-    (member) =>
-      member.type === AST_NODE_TYPES.TSNullKeyword ||
-      member.type === AST_NODE_TYPES.TSUndefinedKeyword ||
-      containsNullishUnion(member),
-  );
-}
+const PARAMETER_WRAPPER_TYPES: ReadonlySet<string> = new Set([
+  AST_NODE_TYPES.AssignmentPattern,
+  AST_NODE_TYPES.RestElement,
+  AST_NODE_TYPES.TSParameterProperty,
+]);
 
 const PARAMETER_OWNER_TYPES: ReadonlySet<string> = new Set([
   AST_NODE_TYPES.ArrowFunctionExpression,
@@ -43,34 +26,6 @@ const PARAMETER_OWNER_TYPES: ReadonlySet<string> = new Set([
   AST_NODE_TYPES.TSIndexSignature,
   AST_NODE_TYPES.TSMethodSignature,
 ]);
-
-const PARAMETER_WRAPPER_TYPES: ReadonlySet<string> = new Set([
-  AST_NODE_TYPES.AssignmentPattern,
-  AST_NODE_TYPES.RestElement,
-  AST_NODE_TYPES.TSParameterProperty,
-]);
-
-function functionOwnsParameter(node: TSESTree.Parameter): boolean {
-  let current: TSESTree.Node = node;
-  while (current.parent !== undefined) {
-    const parent: TSESTree.Node = current.parent;
-    if (isParameterOwner(parent)) {
-      const candidate = current;
-      return parent.params.some((parameter) => parameter === candidate);
-    }
-    if (!PARAMETER_WRAPPER_TYPES.has(parent.type)) {
-      return false;
-    }
-    current = parent;
-  }
-  return false;
-}
-
-function isParameterOwner(
-  node: TSESTree.Node,
-): node is TSESTree.Node & { readonly params: readonly TSESTree.Parameter[] } {
-  return PARAMETER_OWNER_TYPES.has(node.type) && "params" in node;
-}
 
 /**
  * Rejects nullable and undefined unions embedded in type aliases so absence is
@@ -170,3 +125,48 @@ export const preferOptionalOverUndefinedUnion = createRule({
     };
   },
 });
+
+function isUndefinedUnion(node: TSESTree.TypeNode): boolean {
+  if (node.type !== AST_NODE_TYPES.TSUnionType) {
+    return false;
+  }
+  return node.types.some(isUndefinedType);
+}
+
+function isUndefinedType(node: TSESTree.TypeNode): boolean {
+  return node.type === AST_NODE_TYPES.TSUndefinedKeyword;
+}
+
+function containsNullishUnion(node: TSESTree.TypeNode): boolean {
+  if (node.type !== AST_NODE_TYPES.TSUnionType) {
+    return false;
+  }
+  return node.types.some(
+    (member) =>
+      member.type === AST_NODE_TYPES.TSNullKeyword ||
+      member.type === AST_NODE_TYPES.TSUndefinedKeyword ||
+      containsNullishUnion(member),
+  );
+}
+
+function functionOwnsParameter(node: TSESTree.Parameter): boolean {
+  let current: TSESTree.Node = node;
+  while (current.parent !== undefined) {
+    const parent: TSESTree.Node = current.parent;
+    if (isParameterOwner(parent)) {
+      const candidate = current;
+      return parent.params.some((parameter) => parameter === candidate);
+    }
+    if (!PARAMETER_WRAPPER_TYPES.has(parent.type)) {
+      return false;
+    }
+    current = parent;
+  }
+  return false;
+}
+
+function isParameterOwner(
+  node: TSESTree.Node,
+): node is TSESTree.Node & { readonly params: readonly TSESTree.Parameter[] } {
+  return PARAMETER_OWNER_TYPES.has(node.type) && "params" in node;
+}

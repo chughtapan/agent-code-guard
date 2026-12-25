@@ -60,17 +60,17 @@ const EXPECTED_TRACE = [
   "result alpha registered yankee zulu",
 ];
 
-interface ConsumerShape {
-  readonly above: readonly string[];
-  readonly below: readonly string[];
-  readonly reexports: readonly string[];
-}
-
 const SORTED_SHAPE: ConsumerShape = {
   above: ABOVE_BARRIER_IMPORTS,
   below: BELOW_BARRIER_IMPORTS,
   reexports: REEXPORTS,
 };
+
+interface ConsumerShape {
+  readonly above: readonly string[];
+  readonly below: readonly string[];
+  readonly reexports: readonly string[];
+}
 
 const PRE_MIGRATION_SHAPE: ConsumerShape = {
   above: [...ABOVE_BARRIER_IMPORTS].reverse(),

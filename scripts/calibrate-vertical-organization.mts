@@ -13,37 +13,9 @@ const CUSTOM_RULE_IDS: readonly string[] = [
   "agent-code-guard/no-vacuous-jsdoc",
   "agent-code-guard/require-stable-file-shell",
   "agent-code-guard/prefer-stepdown-function-order",
+  "agent-code-guard/prefer-type-below-first-use",
+  "agent-code-guard/prefer-values-above-functions",
 ];
-
-type Arguments = Readonly<{
-  corpus: string;
-  exclude: readonly string[];
-  globs: readonly string[];
-  out: string;
-  revision: string;
-  root: string;
-}>;
-
-type Finding = Readonly<{
-  column: number;
-  line: number;
-  path: string;
-  ruleId: string;
-}>;
-
-type InspectionTotals = Readonly<{
-  errors: number;
-  files: number;
-  warnings: number;
-}>;
-
-type ReportInput = Readonly<{
-  args: Arguments;
-  command: string;
-  findings: readonly Finding[];
-  totals: InspectionTotals;
-  versions: Readonly<Record<string, string>>;
-}>;
 
 /**
  * Names the calibration precondition that failed so callers discriminate on it instead of catching everything.
@@ -125,6 +97,15 @@ function parseArguments(argv: readonly string[]): Arguments {
   };
 }
 
+type Arguments = Readonly<{
+  corpus: string;
+  exclude: readonly string[];
+  globs: readonly string[];
+  out: string;
+  revision: string;
+  root: string;
+}>;
+
 function parseCommaSeparated(value: string): readonly string[] {
   return value.split(",").map((item) => item.trim()).filter(Boolean);
 }
@@ -170,6 +151,12 @@ function inspectResults(results: Awaited<ReturnType<ESLint["lintFiles"]>>): Insp
   return totals;
 }
 
+type InspectionTotals = Readonly<{
+  errors: number;
+  files: number;
+  warnings: number;
+}>;
+
 function collectFindings(
   results: Awaited<ReturnType<ESLint["lintFiles"]>>,
   root: string,
@@ -194,6 +181,13 @@ function collectFindings(
       ),
     );
 }
+
+type Finding = Readonly<{
+  column: number;
+  line: number;
+  path: string;
+  ruleId: string;
+}>;
 
 function dependencyVersions(packageJsonText: string): Readonly<Record<string, string>> {
   const packageJson =
@@ -264,6 +258,14 @@ Pending review. Each entry must name its evaluation-order or semantic exception.
 Pending named reviewer approval. Promotion requires no more than 5% false positives, no repeated false-positive category, and zero unexplained Agent Code Guard migration findings.
 `;
 }
+
+type ReportInput = Readonly<{
+  args: Arguments;
+  command: string;
+  findings: readonly Finding[];
+  totals: InspectionTotals;
+  versions: Readonly<Record<string, string>>;
+}>;
 
 function markdownTable(rows: readonly Finding[]): string {
   if (rows.length === 0) {

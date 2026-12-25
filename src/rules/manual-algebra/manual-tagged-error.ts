@@ -14,7 +14,49 @@ import {
 import { createRule } from "../utils/create-rule.js";
 import { PRINCIPLE_URL } from "../utils/principles.js";
 
-type ReportManualTaggedError = (node: TSESTree.Node, name: string) => void;
+const ERROR_NAME_RE = /(Error|Failure|Failed|Exception)$/;
+
+const TRANSPARENT_RETURN_WRAPPERS: ReadonlySet<string> = new Set([
+  AST_NODE_TYPES.ChainExpression,
+  AST_NODE_TYPES.TSAsExpression,
+  AST_NODE_TYPES.TSNonNullExpression,
+  AST_NODE_TYPES.TSSatisfiesExpression,
+  AST_NODE_TYPES.TSTypeAssertion,
+]);
+
+/**
+ * Enforces the `manual-tagged-error` Agent Code Guard rule.
+ */
+export const manualTaggedError = createRule({
+  name: "manual-tagged-error",
+  meta: {
+    type: "problem",
+    docs: {
+      description:
+        "Hand-rolled tagged errors miss the constructor pattern that makes the tag set extensible; use the project's helper.",
+      url: PRINCIPLE_URL.ERRORS_ARE_TYPED,
+    },
+    messages: {
+      manualTaggedError:
+        "Manual tagged error surface {{name}} — use Data.TaggedError(...) or a tagged constructor instead of hand-rolling `_tag`.",
+    },
+    schema: [],
+    fixable: undefined,
+    hasSuggestions: false,
+  },
+  defaultOptions: [],
+  create(context) {
+    function report(node: TSESTree.Node, name: string): void {
+      context.report({
+        node,
+        messageId: "manualTaggedError",
+        data: { name },
+      });
+    }
+
+    return manualTaggedErrorListeners(report);
+  },
+});
 
 function manualTaggedErrorListeners(report: ReportManualTaggedError): TSESLint.RuleListener {
   return {
@@ -35,6 +77,8 @@ function manualTaggedErrorListeners(report: ReportManualTaggedError): TSESLint.R
     },
   };
 }
+
+type ReportManualTaggedError = (node: TSESTree.Node, name: string) => void;
 
 function maybeReportObject(report: ReportManualTaggedError, node: TSESTree.ObjectExpression): void {
   if (!objectHasManualTag(node)) {
@@ -141,8 +185,6 @@ function typeContainsManualTag(node: TSESTree.TypeNode): boolean {
   return false;
 }
 
-type ErrorPayloadStatus = "payload" | "not-payload" | "continue";
-
 function errorPayloadStatus(current: TSESTree.Node): ErrorPayloadStatus {
   if (current.type === AST_NODE_TYPES.NewExpression) {
     return newExpressionLooksErrorLike(current) ? "payload" : "continue";
@@ -153,7 +195,7 @@ function errorPayloadStatus(current: TSESTree.Node): ErrorPayloadStatus {
   return isFunctionBoundary(current) ? "not-payload" : "continue";
 }
 
-type ReturnedValueStatus = "returned" | "not-returned" | "wrapped";
+type ErrorPayloadStatus = "payload" | "not-payload" | "continue";
 
 function returnedValueStatus(current: TSESTree.Node, child: TSESTree.Node): ReturnedValueStatus {
   if (current.type === AST_NODE_TYPES.ReturnStatement) {
@@ -167,6 +209,8 @@ function returnedValueStatus(current: TSESTree.Node, child: TSESTree.Node): Retu
   }
   return isTransparentReturnWrapper(current) ? "wrapped" : "not-returned";
 }
+
+type ReturnedValueStatus = "returned" | "not-returned" | "wrapped";
 
 function classHasManualTagField(
   node: TSESTree.ClassDeclaration | TSESTree.ClassExpression,
@@ -199,8 +243,6 @@ function newExpressionLooksErrorLike(node: TSESTree.NewExpression): boolean {
   return resolveErrorLikeName(resolveIdentifierOrMemberName(node.callee));
 }
 
-const ERROR_NAME_RE = /(Error|Failure|Failed|Exception)$/;
-
 function resolveErrorLikeName(name?: string | null): boolean {
   return typeof name === "string" && ERROR_NAME_RE.test(name);
 }
@@ -223,14 +265,6 @@ function isEffectFailCall(node: TSESTree.CallExpression): boolean {
   return isNamedMemberCall(node, "Effect", "fail");
 }
 
-const TRANSPARENT_RETURN_WRAPPERS: ReadonlySet<string> = new Set([
-  AST_NODE_TYPES.ChainExpression,
-  AST_NODE_TYPES.TSAsExpression,
-  AST_NODE_TYPES.TSNonNullExpression,
-  AST_NODE_TYPES.TSSatisfiesExpression,
-  AST_NODE_TYPES.TSTypeAssertion,
-]);
-
 function isTransparentReturnWrapper(node: TSESTree.Node): boolean {
   return TRANSPARENT_RETURN_WRAPPERS.has(node.type);
 }
@@ -250,37 +284,3 @@ function isFunctionBoundary(current: TSESTree.Node): boolean {
     current.type === AST_NODE_TYPES.FunctionExpression
   );
 }
-
-/**
- * Enforces the `manual-tagged-error` Agent Code Guard rule.
- */
-export const manualTaggedError = createRule({
-  name: "manual-tagged-error",
-  meta: {
-    type: "problem",
-    docs: {
-      description:
-        "Hand-rolled tagged errors miss the constructor pattern that makes the tag set extensible; use the project's helper.",
-      url: PRINCIPLE_URL.ERRORS_ARE_TYPED,
-    },
-    messages: {
-      manualTaggedError:
-        "Manual tagged error surface {{name}} — use Data.TaggedError(...) or a tagged constructor instead of hand-rolling `_tag`.",
-    },
-    schema: [],
-    fixable: undefined,
-    hasSuggestions: false,
-  },
-  defaultOptions: [],
-  create(context) {
-    function report(node: TSESTree.Node, name: string): void {
-      context.report({
-        node,
-        messageId: "manualTaggedError",
-        data: { name },
-      });
-    }
-
-    return manualTaggedErrorListeners(report);
-  },
-});

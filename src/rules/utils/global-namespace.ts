@@ -10,12 +10,6 @@ import {
 } from "./ast-refinement/index.js";
 import { isUnshadowedGlobal } from "./unshadowed-global.js";
 
-/** A statically resolved builtin namespace and its global root identifier. */
-interface GlobalNamespaceReference {
-  readonly globalIdentifier: TSESTree.Identifier;
-  readonly name: string;
-}
-
 /** A statically resolved method on a builtin namespace. */
 export interface GlobalStaticCallReference {
   readonly method: string;
@@ -153,6 +147,12 @@ function resolvedNamespace(
   const nextSeen = new Set(seen);
   nextSeen.add(unwrapped.name);
   return resolvedNamespace(sourceCode, definition.node.init, names, nextSeen);
+}
+
+/** A statically resolved builtin namespace and its global root identifier. */
+interface GlobalNamespaceReference {
+  readonly globalIdentifier: TSESTree.Identifier;
+  readonly name: string;
 }
 
 function globalThisNamespace(

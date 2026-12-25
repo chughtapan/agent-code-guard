@@ -4,8 +4,6 @@
 
 import type { TSESLint } from "@typescript-eslint/utils";
 
-type RuleEntry = TSESLint.Linter.RuleEntry;
-
 const alphabeticalCommentPartitionOptions = {
   ignoreCase: true,
   newlinesBetween: "ignore",
@@ -22,6 +20,8 @@ export const verticalOrganizationRuleEntries: Record<string, RuleEntry> = {
   "@typescript-eslint/adjacent-overload-signatures": "error",
   "agent-code-guard/no-vacuous-jsdoc": "error",
   "agent-code-guard/prefer-stepdown-function-order": "error",
+  "agent-code-guard/prefer-type-below-first-use": "error",
+  "agent-code-guard/prefer-values-above-functions": "error",
   "agent-code-guard/require-stable-file-shell": "error",
   "import-x/first": "error",
   "jsdoc/require-file-overview": "error",
@@ -36,3 +36,5 @@ export const verticalOrganizationRuleEntries: Record<string, RuleEntry> = {
   "perfectionist/sort-named-exports": ["error", alphabeticalCommentPartitionOptions],
   "perfectionist/sort-named-imports": ["error", alphabeticalCommentPartitionOptions],
 };
+
+type RuleEntry = TSESLint.Linter.RuleEntry;

@@ -17,6 +17,58 @@ const IO_LIKE_CALLS: ReadonlyArray<readonly [string | null, string]> = [
   ["http", "get"],
 ];
 
+/**
+ * Enforces the `prefer-decode-effect-at-boundary` Agent Code Guard rule.
+ */
+export const preferDecodeEffectAtBoundary = createRule({
+  name: "prefer-decode-effect-at-boundary",
+  meta: {
+    type: "problem",
+    docs: {
+      description:
+        "Boundary decoding belongs to the Effect-returning decoder; sync variants drop the typed failure channel and re-throw raw `ParseError`.",
+      url: PRINCIPLE_URL.VALIDATE_AT_BOUNDARY,
+    },
+    messages: {
+      syncDecodeAtBoundary:
+        "Schema.{{method}} on data from {{source}}; use Schema.decodeUnknown (Effect-returning) so the decode error joins the Effect's error channel instead of throwing at the boundary.",
+    },
+    schema: [],
+    fixable: undefined,
+    hasSuggestions: false,
+  },
+  defaultOptions: [],
+  create(context) {
+    return {
+      CallExpression(node) {
+        const method = isSchemaSyncDecodeCall(node);
+        if (method === null) {
+          return;
+        }
+        const parent = node.parent;
+        if (parent === undefined) {
+          return;
+        }
+        if (parent.type !== AST_NODE_TYPES.CallExpression) {
+          return;
+        }
+        if (parent.callee !== node) {
+          return;
+        }
+        if (!appliedArgumentIsIoLike(parent)) {
+          return;
+        }
+        const source = describeIoSource(parent.arguments[0]);
+        context.report({
+          node: parent,
+          messageId: "syncDecodeAtBoundary",
+          data: { method, source },
+        });
+      },
+    };
+  },
+});
+
 function isSchemaSyncDecodeCall(node: TSESTree.CallExpression): string | null {
   if (node.callee.type !== AST_NODE_TYPES.MemberExpression) {
     return null;
@@ -134,55 +186,3 @@ function matchesIoCall(
   }
   return callee.object.type === AST_NODE_TYPES.Identifier && callee.object.name === objectName;
 }
-
-/**
- * Enforces the `prefer-decode-effect-at-boundary` Agent Code Guard rule.
- */
-export const preferDecodeEffectAtBoundary = createRule({
-  name: "prefer-decode-effect-at-boundary",
-  meta: {
-    type: "problem",
-    docs: {
-      description:
-        "Boundary decoding belongs to the Effect-returning decoder; sync variants drop the typed failure channel and re-throw raw `ParseError`.",
-      url: PRINCIPLE_URL.VALIDATE_AT_BOUNDARY,
-    },
-    messages: {
-      syncDecodeAtBoundary:
-        "Schema.{{method}} on data from {{source}}; use Schema.decodeUnknown (Effect-returning) so the decode error joins the Effect's error channel instead of throwing at the boundary.",
-    },
-    schema: [],
-    fixable: undefined,
-    hasSuggestions: false,
-  },
-  defaultOptions: [],
-  create(context) {
-    return {
-      CallExpression(node) {
-        const method = isSchemaSyncDecodeCall(node);
-        if (method === null) {
-          return;
-        }
-        const parent = node.parent;
-        if (parent === undefined) {
-          return;
-        }
-        if (parent.type !== AST_NODE_TYPES.CallExpression) {
-          return;
-        }
-        if (parent.callee !== node) {
-          return;
-        }
-        if (!appliedArgumentIsIoLike(parent)) {
-          return;
-        }
-        const source = describeIoSource(parent.arguments[0]);
-        context.report({
-          node: parent,
-          messageId: "syncDecodeAtBoundary",
-          data: { method, source },
-        });
-      },
-    };
-  },
-});

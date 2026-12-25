@@ -16,33 +16,6 @@ const LOG_METHODS = new Set([
   "logTrace",
 ]);
 
-function effectLogCall(node: TSESTree.CallExpression): string | null {
-  if (node.callee.type !== AST_NODE_TYPES.MemberExpression) {
-    return null;
-  }
-  const callee = node.callee;
-  if (callee.computed) {
-    return null;
-  }
-  if (callee.object.type !== AST_NODE_TYPES.Identifier) {
-    return null;
-  }
-  if (callee.object.name !== "Effect") {
-    return null;
-  }
-  if (callee.property.type !== AST_NODE_TYPES.Identifier) {
-    return null;
-  }
-  if (!LOG_METHODS.has(callee.property.name)) {
-    return null;
-  }
-  return callee.property.name;
-}
-
-function isObjectLiteralArgument(arg: TSESTree.CallExpressionArgument): boolean {
-  return arg.type === AST_NODE_TYPES.ObjectExpression;
-}
-
 /**
  * Enforces the `prefer-annotate-logs` Agent Code Guard rule.
  */
@@ -90,3 +63,30 @@ export const preferAnnotateLogs = createRule({
     };
   },
 });
+
+function effectLogCall(node: TSESTree.CallExpression): string | null {
+  if (node.callee.type !== AST_NODE_TYPES.MemberExpression) {
+    return null;
+  }
+  const callee = node.callee;
+  if (callee.computed) {
+    return null;
+  }
+  if (callee.object.type !== AST_NODE_TYPES.Identifier) {
+    return null;
+  }
+  if (callee.object.name !== "Effect") {
+    return null;
+  }
+  if (callee.property.type !== AST_NODE_TYPES.Identifier) {
+    return null;
+  }
+  if (!LOG_METHODS.has(callee.property.name)) {
+    return null;
+  }
+  return callee.property.name;
+}
+
+function isObjectLiteralArgument(arg: TSESTree.CallExpressionArgument): boolean {
+  return arg.type === AST_NODE_TYPES.ObjectExpression;
+}

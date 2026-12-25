@@ -13,6 +13,48 @@ const HANDLER_FILE_PATTERNS = [
   /[-.]route\.[cm]?[jt]sx?$/,
 ];
 
+/**
+ * Enforces the `handler-requires-span` Agent Code Guard rule.
+ */
+export const handlerRequiresSpan = createRule({
+  name: "handler-requires-span",
+  meta: {
+    type: "problem",
+    docs: {
+      description:
+        "Exported Effect handlers must wrap themselves in `Effect.withSpan`; without it the diagnostic chain breaks at the API boundary.",
+      url: PRINCIPLE_URL.ERRORS_ARE_TYPED,
+    },
+    messages: {
+      handlerMissingSpan:
+        "Effect.gen body in a handler file with no Effect.withSpan reference; add a withSpan so the trace shows up under a named handler boundary.",
+    },
+    schema: [],
+    fixable: undefined,
+    hasSuggestions: false,
+  },
+  defaultOptions: [],
+  create(context) {
+    if (!isHandlerFile(context.filename)) {
+      return {};
+    }
+    const sourceCode = context.sourceCode;
+    return {
+      CallExpression(node) {
+        if (!isEffectGenCall(node)) {
+          return;
+        }
+        const scope = topOfPipeChain(node);
+        const text = sourceCode.getText(scope);
+        if (text.includes("withSpan")) {
+          return;
+        }
+        context.report({ node, messageId: "handlerMissingSpan" });
+      },
+    };
+  },
+});
+
 function isHandlerFile(filename: string): boolean {
   return HANDLER_FILE_PATTERNS.some((pattern) => pattern.test(filename));
 }
@@ -75,45 +117,3 @@ function isPipeMember(node: TSESTree.MemberExpression): boolean {
   }
   return node.property.name === "pipe";
 }
-
-/**
- * Enforces the `handler-requires-span` Agent Code Guard rule.
- */
-export const handlerRequiresSpan = createRule({
-  name: "handler-requires-span",
-  meta: {
-    type: "problem",
-    docs: {
-      description:
-        "Exported Effect handlers must wrap themselves in `Effect.withSpan`; without it the diagnostic chain breaks at the API boundary.",
-      url: PRINCIPLE_URL.ERRORS_ARE_TYPED,
-    },
-    messages: {
-      handlerMissingSpan:
-        "Effect.gen body in a handler file with no Effect.withSpan reference; add a withSpan so the trace shows up under a named handler boundary.",
-    },
-    schema: [],
-    fixable: undefined,
-    hasSuggestions: false,
-  },
-  defaultOptions: [],
-  create(context) {
-    if (!isHandlerFile(context.filename)) {
-      return {};
-    }
-    const sourceCode = context.sourceCode;
-    return {
-      CallExpression(node) {
-        if (!isEffectGenCall(node)) {
-          return;
-        }
-        const scope = topOfPipeChain(node);
-        const text = sourceCode.getText(scope);
-        if (text.includes("withSpan")) {
-          return;
-        }
-        context.report({ node, messageId: "handlerMissingSpan" });
-      },
-    };
-  },
-});

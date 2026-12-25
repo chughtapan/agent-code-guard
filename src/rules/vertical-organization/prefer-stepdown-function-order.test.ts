@@ -106,17 +106,6 @@ ruleTester.run("prefer-stepdown-function-order: top-level", rule, {
       `,
     },
     {
-      name: "nested functions callbacks and function expressions are excluded",
-      code: `
-        function helper() { return "value"; }
-        function caller() {
-          const callback = () => helper();
-          [1].map(function() { return helper(); });
-          return callback;
-        }
-      `,
-    },
-    {
       name: "optional direct calls and calls outside eligible functions are excluded",
       code: `
         function read() { return "value"; }
@@ -198,6 +187,24 @@ ruleTester.run("prefer-stepdown-function-order: top-level", rule, {
         endLine: 3,
         endColumn: 54,
         type: AST_NODE_TYPES.FunctionDeclaration,
+      }],
+      output: null,
+    },
+    {
+      name: "calls in nested functions callbacks and function expressions belong to the enclosing function",
+      code: `
+        function helper() { return "value"; }
+        function caller() {
+          const callback = () => helper();
+          [1].map(function() { return helper(); });
+          return callback;
+        }
+      `,
+      errors: [{
+        message: "caller must precede its direct local callee helper in the internal story band.",
+        line: 4,
+        column: 34,
+        type: AST_NODE_TYPES.CallExpression,
       }],
       output: null,
     },

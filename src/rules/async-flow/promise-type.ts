@@ -7,14 +7,6 @@ import { isFunctionReturnTypeReference } from "../utils/ast-refinement/index.js"
 import { createRule } from "../utils/create-rule.js";
 import { PRINCIPLE_URL } from "../utils/principles.js";
 
-function isPromiseTypeReference(node: TSESTree.Node): boolean {
-  return (
-    node.type === AST_NODE_TYPES.TSTypeReference &&
-    node.typeName.type === AST_NODE_TYPES.Identifier &&
-    node.typeName.name === "Promise"
-  );
-}
-
 /**
  * Enforces the `promise-type` Agent Code Guard rule.
  */
@@ -49,3 +41,11 @@ export const promiseType = createRule({
     };
   },
 });
+
+function isPromiseTypeReference(node: TSESTree.Node): boolean {
+  return (
+    node.type === AST_NODE_TYPES.TSTypeReference &&
+    node.typeName.type === AST_NODE_TYPES.Identifier &&
+    node.typeName.name === "Promise"
+  );
+}

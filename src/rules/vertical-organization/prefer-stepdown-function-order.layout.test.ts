@@ -165,7 +165,7 @@ ruleTester.run("prefer-stepdown-function-order: shared helpers", rule, {
           return helper() + viaFunction() + viaArrow();
         }
       `,
-      errors: [{ message: "only must precede its direct local callee helper in the internal story band.", line: 6 }],
+      errors: [{ message: "only must precede its direct local callee helper in the internal story band.", line: 4 }],
       output: null,
     },
     {

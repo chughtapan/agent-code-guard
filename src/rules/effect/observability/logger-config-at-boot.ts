@@ -19,33 +19,6 @@ const LOGGER_CONFIG_METHODS = new Set([
   "withConsoleError",
 ]);
 
-function isBootFile(filename: string): boolean {
-  return BOOT_FILE_PATTERNS.some((pattern) => pattern.test(filename));
-}
-
-function loggerConfigCall(node: TSESTree.CallExpression): string | null {
-  if (node.callee.type !== AST_NODE_TYPES.MemberExpression) {
-    return null;
-  }
-  const callee = node.callee;
-  if (callee.computed) {
-    return null;
-  }
-  if (callee.object.type !== AST_NODE_TYPES.Identifier) {
-    return null;
-  }
-  if (callee.object.name !== "Logger") {
-    return null;
-  }
-  if (callee.property.type !== AST_NODE_TYPES.Identifier) {
-    return null;
-  }
-  if (!LOGGER_CONFIG_METHODS.has(callee.property.name)) {
-    return null;
-  }
-  return callee.property.name;
-}
-
 /**
  * Enforces the `logger-config-at-boot` Agent Code Guard rule.
  */
@@ -86,3 +59,30 @@ export const loggerConfigAtBoot = createRule({
     };
   },
 });
+
+function isBootFile(filename: string): boolean {
+  return BOOT_FILE_PATTERNS.some((pattern) => pattern.test(filename));
+}
+
+function loggerConfigCall(node: TSESTree.CallExpression): string | null {
+  if (node.callee.type !== AST_NODE_TYPES.MemberExpression) {
+    return null;
+  }
+  const callee = node.callee;
+  if (callee.computed) {
+    return null;
+  }
+  if (callee.object.type !== AST_NODE_TYPES.Identifier) {
+    return null;
+  }
+  if (callee.object.name !== "Logger") {
+    return null;
+  }
+  if (callee.property.type !== AST_NODE_TYPES.Identifier) {
+    return null;
+  }
+  if (!LOGGER_CONFIG_METHODS.has(callee.property.name)) {
+    return null;
+  }
+  return callee.property.name;
+}

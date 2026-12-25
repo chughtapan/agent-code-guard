@@ -26,7 +26,7 @@ deliberately ships no formatter rules or formatter gate.
 | Google clause family | Status | Enforcement or limitation |
 |---|---|---|
 | UTF-8 source, horizontal spaces, escapes, non-ASCII readability | **Formatting excluded / review-only** | Encoding and character presentation belong to source tooling and review. No formatter gate is bundled. |
-| Source section order, blank lines, copyright, optional `@fileoverview` | **ACG rule / formatting excluded** | `require-stable-file-shell` is public but disabled until the reviewed PR 2 migration. It requires a canonical `@file` overview and a contiguous import shell; section spacing remains formatter policy. |
+| Source section order, blank lines, copyright, optional `@fileoverview` | **ACG rule / formatting excluded** | `require-stable-file-shell` requires a canonical `@file` overview and a contiguous import shell; section spacing remains formatter policy. |
 | TypeScript import paths | **Rule + review-only** | `import-x/no-absolute-path`, `no-commonjs`, `no-dynamic-require`, `@typescript-eslint/no-require-imports`, and `triple-slash-reference`. Whether a bare alias names an intra-project module is resolver/project-specific and remains review-only. |
 | Prefer relative imports within one logical project; limit `../` depth | **Review-only** | Logical project boundaries and acceptable parent depth are repository architecture, not reliably inferable from one portable preset. |
 | Namespace versus named imports and import renaming | **Review-only** | The guide makes this depend on frequency, API size, collisions, generated names, and clarity. |
@@ -41,7 +41,7 @@ deliberately ships no formatter rules or formatter gate.
 
 | Google clause family | Status | Enforcement or limitation |
 |---|---|---|
-| `const`/`let`, prefer `const`, never `var`, declaration before use | **Rule** | `no-var`, `prefer-const`, `block-scoped-var`, and `@typescript-eslint/no-use-before-define`. |
+| `const`/`let`, prefer `const`, never `var`, declaration before use | **Rule** | `no-var`, `prefer-const`, `block-scoped-var`, and `@typescript-eslint/no-use-before-define`. A function body may name a `const` function or a class that sits below it, which `prefer-stepdown-function-order` asks for; `prefer-values-above-functions` keeps every other top-level value above the functions that read it. |
 | One variable per declaration | **Rule** | `one-var: ["error", "never"]`. |
 | No `Array` or `Object` constructors | **Rule** | ESLint and TypeScript-ESLint `no-array-constructor`, plus `no-object-constructor`. |
 | Array non-index properties | **Compiler / review-only** | Typed arrays reject undeclared named properties. Dynamic or deliberately widened array values require review. |

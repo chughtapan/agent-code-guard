@@ -1,5 +1,6 @@
 export default {
   mutate: [
+    "src/rules/vertical-organization/file-overview-entry-link.ts",
     "src/rules/vertical-organization/jsdoc-attachments.ts",
     "src/rules/vertical-organization/jsdoc-fragments.ts",
     "src/rules/vertical-organization/no-vacuous-jsdoc.ts",
@@ -8,7 +9,9 @@ export default {
     "src/rules/vertical-organization/side-effect-import-barriers.ts",
     "src/rules/vertical-organization/stepdown-graph.ts",
     "src/rules/vertical-organization/stepdown-implementations.ts",
+    "src/rules/vertical-organization/stepdown-load-order.ts",
     "src/rules/vertical-organization/stepdown-scc.ts",
+    "src/rules/vertical-organization/stepdown-uses.ts",
     // `stepdown-model.ts` is type-only and emits no runtime mutation candidates.
   ],
   // Keep this gate focused on the direct, rule-level specifications.  Without
@@ -20,11 +23,15 @@ export default {
     "src/rules/vertical-organization/jsdoc-fragments.test.ts",
     "src/rules/vertical-organization/no-vacuous-jsdoc.test.ts",
     "src/rules/vertical-organization/prefer-stepdown-function-order.class.test.ts",
+    "src/rules/vertical-organization/prefer-stepdown-function-order.const-functions.test.ts",
     "src/rules/vertical-organization/prefer-stepdown-function-order.exported-callee.test.ts",
     "src/rules/vertical-organization/prefer-stepdown-function-order.graph.test.ts",
     "src/rules/vertical-organization/prefer-stepdown-function-order.layout.test.ts",
+    "src/rules/vertical-organization/prefer-stepdown-function-order.load-order.test.ts",
     "src/rules/vertical-organization/prefer-stepdown-function-order.meta.test.ts",
     "src/rules/vertical-organization/prefer-stepdown-function-order.test.ts",
+    "src/rules/vertical-organization/prefer-stepdown-function-order.uses.test.ts",
+    "src/rules/vertical-organization/require-stable-file-shell.entry-link.test.ts",
     "src/rules/vertical-organization/require-stable-file-shell.test.ts",
     "src/rules/vertical-organization/side-effect-import-barriers.test.ts",
     "src/rules/vertical-organization/stepdown-implementations.test.ts",

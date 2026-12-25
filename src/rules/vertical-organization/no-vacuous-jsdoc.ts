@@ -37,54 +37,6 @@ const FIXED_TEMPLATES = new Set([
   "protocol definition to process",
 ]);
 
-function isVacuous(span: DescriptionSpan, block: ParsedJsdocBlock): boolean {
-  const prose = normalize(span.text);
-  return PLACEHOLDERS.has(prose) || templateMatches(span, block);
-}
-
-// eslint-disable-next-line complexity, sonarjs/cyclomatic-complexity -- The closed template grammar stays explicit for auditability.
-function templateMatches(span: DescriptionSpan, block: ParsedJsdocBlock): boolean {
-  const prose = normalize(span.text);
-  if (FIXED_TEMPLATES.has(prose)) {
-    return true;
-  }
-  const attachment = block.attachment;
-  const namedTag = span.tagName;
-  const callableCandidates = values([
-    attachment?.callable === undefined ? undefined : attachment.symbol,
-    attachment?.callable,
-  ]);
-  const resultCandidates = namedTag === undefined ? callableCandidates : values([namedTag]);
-  if (resultCandidates.some((candidate) => prose === `the ${candidate} result`)) {
-    return true;
-  }
-  const runtimeCandidates = namedTag === undefined
-    ? values([attachment?.symbol, attachment?.callable])
-    : values([namedTag]);
-  if (runtimeCandidates.some((candidate) => prose === `provides the ${candidate} runtime value`)) {
-    return true;
-  }
-  if (namedTag === undefined && callableCandidates.some((candidate) => prose === `executes the ${candidate} operation`)) {
-    return true;
-  }
-  return matchesRepresentedTemplate(prose, block);
-}
-
-function matchesRepresentedTemplate(prose: string, block: ParsedJsdocBlock): boolean {
-  const attachment = block.attachment;
-  return attachment?.represents === true && attachment.symbol !== undefined && prose === `represents ${normalize(attachment.symbol)} values`;
-}
-
-function values(candidates: ReadonlyArray<string | undefined>): readonly string[] {
-  return candidates.filter((candidate): candidate is string => candidate !== undefined).map(normalize);
-}
-
-function normalize(text: string): string {
-  const collapsed = text.trim().replace(/\s+/gu, " ");
-  const withoutPeriod = collapsed.endsWith(".") ? collapsed.slice(0, -1) : collapsed;
-  return withoutPeriod.replace(/[A-Z]/gu, (letter) => letter.toLowerCase());
-}
-
 /** Rejects the finite, evidence-based grammar of JSDoc filler prose. */
 export const noVacuousJsdoc = createRule({
   name: "no-vacuous-jsdoc",
@@ -132,3 +84,51 @@ export const noVacuousJsdoc = createRule({
     };
   },
 });
+
+function isVacuous(span: DescriptionSpan, block: ParsedJsdocBlock): boolean {
+  const prose = normalize(span.text);
+  return PLACEHOLDERS.has(prose) || templateMatches(span, block);
+}
+
+// eslint-disable-next-line complexity, sonarjs/cyclomatic-complexity -- The closed template grammar stays explicit for auditability.
+function templateMatches(span: DescriptionSpan, block: ParsedJsdocBlock): boolean {
+  const prose = normalize(span.text);
+  if (FIXED_TEMPLATES.has(prose)) {
+    return true;
+  }
+  const attachment = block.attachment;
+  const namedTag = span.tagName;
+  const callableCandidates = values([
+    attachment?.callable === undefined ? undefined : attachment.symbol,
+    attachment?.callable,
+  ]);
+  const resultCandidates = namedTag === undefined ? callableCandidates : values([namedTag]);
+  if (resultCandidates.some((candidate) => prose === `the ${candidate} result`)) {
+    return true;
+  }
+  const runtimeCandidates = namedTag === undefined
+    ? values([attachment?.symbol, attachment?.callable])
+    : values([namedTag]);
+  if (runtimeCandidates.some((candidate) => prose === `provides the ${candidate} runtime value`)) {
+    return true;
+  }
+  if (namedTag === undefined && callableCandidates.some((candidate) => prose === `executes the ${candidate} operation`)) {
+    return true;
+  }
+  return matchesRepresentedTemplate(prose, block);
+}
+
+function matchesRepresentedTemplate(prose: string, block: ParsedJsdocBlock): boolean {
+  const attachment = block.attachment;
+  return attachment?.represents === true && attachment.symbol !== undefined && prose === `represents ${normalize(attachment.symbol)} values`;
+}
+
+function values(candidates: ReadonlyArray<string | undefined>): readonly string[] {
+  return candidates.filter((candidate): candidate is string => candidate !== undefined).map(normalize);
+}
+
+function normalize(text: string): string {
+  const collapsed = text.trim().replace(/\s+/gu, " ");
+  const withoutPeriod = collapsed.endsWith(".") ? collapsed.slice(0, -1) : collapsed;
+  return withoutPeriod.replace(/[A-Z]/gu, (letter) => letter.toLowerCase());
+}

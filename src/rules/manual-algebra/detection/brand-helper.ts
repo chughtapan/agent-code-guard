@@ -7,8 +7,6 @@ import { AST_NODE_TYPES, type TSESTree } from "@typescript-eslint/utils";
 
 const BRAND_HELPER_RE = /^(as|make|to)[A-Z]/;
 
-type FunctionInitializer = TSESTree.FunctionExpression | TSESTree.ArrowFunctionExpression;
-
 /** Describes one hand-rolled nominal-brand constructor. */
 export interface ManualBrandConstructorMatch {
   readonly node: TSESTree.Node;
@@ -92,6 +90,8 @@ function resolveFunctionInitializer(init: TSESTree.Expression | null): FunctionI
   }
   return null;
 }
+
+type FunctionInitializer = TSESTree.FunctionExpression | TSESTree.ArrowFunctionExpression;
 
 function getFunctionBodyExpression(fn: FunctionInitializer): TSESTree.Expression | null {
   if (fn.body.type !== AST_NODE_TYPES.BlockStatement) {

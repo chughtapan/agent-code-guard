@@ -16,8 +16,6 @@ import {
   surfaceFromNode,
 } from "./surface.js";
 
-type ManualAlgebraKind = "result" | "option" | "brand";
-
 /**
  * One manual-algebra detection. Reported to the rule consumer so it can
  * emit the appropriate diagnostic.
@@ -32,6 +30,8 @@ export interface ManualAlgebraMatch {
   /** AST node to attach the diagnostic to. */
   readonly node: TSESTree.Node;
 }
+
+type ManualAlgebraKind = "result" | "option" | "brand";
 
 const RESULT_NAME_RE = /(Result|Either|Outcome|Try)$/;
 const OPTION_NAME_RE = /(Option|Maybe)$/;

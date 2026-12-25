@@ -22,6 +22,69 @@ const TOP_LEVEL_ASSERT_FNS = new Set(["assertEquals", "assertEqual"]);
 // Numeric boundary values that carry no domain meaning
 const BOUNDARY_NUMBERS = new Set([-1, 0, 1, 2]);
 
+const ASSERTION_ARGUMENT_READERS: readonly AssertionArgumentReader[] = [
+  firstArgMatcherArgument,
+  assertMemberMatcherArgument,
+  topLevelAssertArgument,
+];
+
+/**
+ * Enforces the `no-hardcoded-assertion-literals` Agent Code Guard rule.
+ */
+export const noHardcodedAssertionLiterals = createRule<Options, MessageIds>({
+  name: "no-hardcoded-assertion-literals",
+  meta: {
+    type: "suggestion",
+    docs: {
+      description:
+        "Assertions hardcoding a literal (e.g., `expect(...).toBe(42)` where 42 is the implementation's output) compress the same information as a property; the property has higher coverage.",
+      url: PRINCIPLE_URL.TYPES_BEAT_TESTS,
+    },
+    messages: {
+      hardcodedLiteral:
+        "Test asserts a hardcoded value. If {{literal}} is contractual, export it as a named constant or enum member and import. If not, assert a structural property instead.",
+    },
+    schema: [
+      {
+        type: "object",
+        properties: {
+          allowShorterThan: {
+            type: "integer",
+            description: "Allow string literals with fewer than this many characters. Default: 4.",
+          },
+        },
+        additionalProperties: false,
+      },
+    ],
+    fixable: undefined,
+    hasSuggestions: false,
+  },
+  defaultOptions: [{ allowShorterThan: 4 }],
+  create(context, [options]) {
+    if (!isTestFile(context.filename)) {
+      return {};
+    }
+
+    const minLen = options.allowShorterThan ?? 4;
+
+    function checkArg(arg: TSESTree.Node): void {
+      const repr = flaggedRepr(arg, minLen);
+      if (repr !== null) {
+        context.report({ node: arg, messageId: "hardcodedLiteral", data: { literal: repr } });
+      }
+    }
+
+    return {
+      CallExpression(node) {
+        const arg = assertionArgument(node);
+        if (arg) {
+          checkArg(arg);
+        }
+      },
+    };
+  },
+});
+
 type Options = [{ allowShorterThan?: number }];
 type MessageIds = "hardcodedLiteral";
 
@@ -40,12 +103,6 @@ function flaggedRepr(arg: TSESTree.Node, minLen: number): string | null {
 type AssertionArgumentReader = (
   node: TSESTree.CallExpression,
 ) => TSESTree.CallExpressionArgument | null | undefined;
-
-const ASSERTION_ARGUMENT_READERS: readonly AssertionArgumentReader[] = [
-  firstArgMatcherArgument,
-  assertMemberMatcherArgument,
-  topLevelAssertArgument,
-];
 
 function firstArgMatcherArgument(
   node: TSESTree.CallExpression,
@@ -108,60 +165,3 @@ function isAssertMemberMatcherCall(
 function isTopLevelAssertCall(callee: TSESTree.CallExpression["callee"]): boolean {
   return callee.type === AST_NODE_TYPES.Identifier && TOP_LEVEL_ASSERT_FNS.has(callee.name);
 }
-
-/**
- * Enforces the `no-hardcoded-assertion-literals` Agent Code Guard rule.
- */
-export const noHardcodedAssertionLiterals = createRule<Options, MessageIds>({
-  name: "no-hardcoded-assertion-literals",
-  meta: {
-    type: "suggestion",
-    docs: {
-      description:
-        "Assertions hardcoding a literal (e.g., `expect(...).toBe(42)` where 42 is the implementation's output) compress the same information as a property; the property has higher coverage.",
-      url: PRINCIPLE_URL.TYPES_BEAT_TESTS,
-    },
-    messages: {
-      hardcodedLiteral:
-        "Test asserts a hardcoded value. If {{literal}} is contractual, export it as a named constant or enum member and import. If not, assert a structural property instead.",
-    },
-    schema: [
-      {
-        type: "object",
-        properties: {
-          allowShorterThan: {
-            type: "integer",
-            description: "Allow string literals with fewer than this many characters. Default: 4.",
-          },
-        },
-        additionalProperties: false,
-      },
-    ],
-    fixable: undefined,
-    hasSuggestions: false,
-  },
-  defaultOptions: [{ allowShorterThan: 4 }],
-  create(context, [options]) {
-    if (!isTestFile(context.filename)) {
-      return {};
-    }
-
-    const minLen = options.allowShorterThan ?? 4;
-
-    function checkArg(arg: TSESTree.Node): void {
-      const repr = flaggedRepr(arg, minLen);
-      if (repr !== null) {
-        context.report({ node: arg, messageId: "hardcodedLiteral", data: { literal: repr } });
-      }
-    }
-
-    return {
-      CallExpression(node) {
-        const arg = assertionArgument(node);
-        if (arg) {
-          checkArg(arg);
-        }
-      },
-    };
-  },
-});

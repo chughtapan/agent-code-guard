@@ -21,29 +21,6 @@ export interface SideEffectImportBarrier {
   readonly reason: string;
 }
 
-type ReportBarrierViolation = (
-  statement: TSESTree.ImportDeclaration,
-  messageId: BareImportBarrierMessageId,
-) => void;
-
-interface BarrierCandidate {
-  readonly token?: TSESLint.AST.Token;
-  readonly barrier?: SideEffectImportBarrier;
-}
-
-interface BarrierSideOptions {
-  readonly sourceCode: TSESLint.SourceCode;
-  readonly statement: TSESTree.ImportDeclaration;
-  readonly candidate: BarrierCandidate;
-  readonly report: ReportBarrierViolation;
-}
-
-interface BareImportOptions {
-  readonly sourceCode: TSESLint.SourceCode;
-  readonly program: TSESTree.Program;
-  readonly report: ReportBarrierViolation;
-}
-
 /**
  * Reports barrier violations for every bare side-effect import in a program.
  * @param options Source, program, and diagnostic callback for the validation pass.
@@ -56,6 +33,17 @@ export function reportBareImportBarrierViolations(options: BareImportOptions): v
     }
   }
 }
+
+interface BareImportOptions {
+  readonly sourceCode: TSESLint.SourceCode;
+  readonly program: TSESTree.Program;
+  readonly report: ReportBarrierViolation;
+}
+
+type ReportBarrierViolation = (
+  statement: TSESTree.ImportDeclaration,
+  messageId: BareImportBarrierMessageId,
+) => void;
 
 /**
  * Parses an evaluation-order marker from a line comment.
@@ -133,6 +121,11 @@ function candidateFor(
   return { token, barrier };
 }
 
+interface BarrierCandidate {
+  readonly token?: TSESLint.AST.Token;
+  readonly barrier?: SideEffectImportBarrier;
+}
+
 function reportBeginBarrierViolation(options: BarrierSideOptions): void {
   const { candidate, report, sourceCode, statement } = options;
   if (candidate.barrier === undefined ||
@@ -146,6 +139,13 @@ function reportBeginBarrierViolation(options: BarrierSideOptions): void {
   if (candidate.barrier.kind !== "begin") {
     report(statement, "invalidSideEffectImportBarrier");
   }
+}
+
+interface BarrierSideOptions {
+  readonly sourceCode: TSESLint.SourceCode;
+  readonly statement: TSESTree.ImportDeclaration;
+  readonly candidate: BarrierCandidate;
+  readonly report: ReportBarrierViolation;
 }
 
 function reportEndBarrierViolation(options: BarrierSideOptions): void {

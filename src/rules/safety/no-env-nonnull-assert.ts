@@ -7,25 +7,6 @@ import { AST_NODE_TYPES, type TSESTree } from "@typescript-eslint/utils";
 import { createRule } from "../utils/create-rule.js";
 import { PRINCIPLE_URL } from "../utils/principles.js";
 
-function isProcessEnvMemberExpression(node: TSESTree.Node): boolean {
-  if (node.type !== AST_NODE_TYPES.MemberExpression) {
-    return false;
-  }
-  if (node.computed) {
-    return false;
-  }
-  if (node.object.type !== AST_NODE_TYPES.Identifier) {
-    return false;
-  }
-  if (node.object.name !== "process") {
-    return false;
-  }
-  if (node.property.type !== AST_NODE_TYPES.Identifier) {
-    return false;
-  }
-  return node.property.name === "env";
-}
-
 /**
  * Enforces the `no-env-nonnull-assert` Agent Code Guard rule.
  */
@@ -62,3 +43,22 @@ export const noEnvNonnullAssert = createRule({
     };
   },
 });
+
+function isProcessEnvMemberExpression(node: TSESTree.Node): boolean {
+  if (node.type !== AST_NODE_TYPES.MemberExpression) {
+    return false;
+  }
+  if (node.computed) {
+    return false;
+  }
+  if (node.object.type !== AST_NODE_TYPES.Identifier) {
+    return false;
+  }
+  if (node.object.name !== "process") {
+    return false;
+  }
+  if (node.property.type !== AST_NODE_TYPES.Identifier) {
+    return false;
+  }
+  return node.property.name === "env";
+}

@@ -7,34 +7,6 @@ import { AST_NODE_TYPES, type TSESTree } from "@typescript-eslint/utils";
 import { createRule } from "../utils/create-rule.js";
 import { PRINCIPLE_URL } from "../utils/principles.js";
 
-function isRecordStringUnknownCast(node: TSESTree.TSAsExpression): boolean {
-  const target = node.typeAnnotation;
-  if (!isRecordTypeReference(target)) {
-    return false;
-  }
-  const params = target.typeArguments?.params;
-  if (!params || params.length !== 2) {
-    return false;
-  }
-  return isStringKeyword(params[0]) && isUnknownKeyword(params[1]);
-}
-
-function isRecordTypeReference(node: TSESTree.TypeNode): node is TSESTree.TSTypeReference {
-  return (
-    node.type === AST_NODE_TYPES.TSTypeReference &&
-    node.typeName.type === AST_NODE_TYPES.Identifier &&
-    node.typeName.name === "Record"
-  );
-}
-
-function isStringKeyword(node: TSESTree.TypeNode): boolean {
-  return node.type === AST_NODE_TYPES.TSStringKeyword;
-}
-
-function isUnknownKeyword(node: TSESTree.TypeNode): boolean {
-  return node.type === AST_NODE_TYPES.TSUnknownKeyword;
-}
-
 /**
  * Enforces the `record-cast` Agent Code Guard rule.
  */
@@ -66,3 +38,31 @@ export const recordCast = createRule({
     };
   },
 });
+
+function isRecordStringUnknownCast(node: TSESTree.TSAsExpression): boolean {
+  const target = node.typeAnnotation;
+  if (!isRecordTypeReference(target)) {
+    return false;
+  }
+  const params = target.typeArguments?.params;
+  if (!params || params.length !== 2) {
+    return false;
+  }
+  return isStringKeyword(params[0]) && isUnknownKeyword(params[1]);
+}
+
+function isRecordTypeReference(node: TSESTree.TypeNode): node is TSESTree.TSTypeReference {
+  return (
+    node.type === AST_NODE_TYPES.TSTypeReference &&
+    node.typeName.type === AST_NODE_TYPES.Identifier &&
+    node.typeName.name === "Record"
+  );
+}
+
+function isStringKeyword(node: TSESTree.TypeNode): boolean {
+  return node.type === AST_NODE_TYPES.TSStringKeyword;
+}
+
+function isUnknownKeyword(node: TSESTree.TypeNode): boolean {
+  return node.type === AST_NODE_TYPES.TSUnknownKeyword;
+}

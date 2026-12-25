@@ -35,36 +35,9 @@ const meta = {
   version: packageJson.version,
 };
 
-interface PluginConfig {
-  languageOptions?: TSESLint.FlatConfig.Config["languageOptions"];
-  plugins: Record<string, unknown>;
-  rules: Record<string, TSESLint.Linter.RuleEntry>;
-  settings?: Record<string, unknown>;
-}
-
-interface AgentCodeGuardPlugin {
-  meta: typeof meta;
-  rules: typeof rules;
-  configs: {
-    recommended: PluginConfig;
-    strict: PluginConfig;
-    integrationTests: PluginConfig;
-    documentation: PluginConfig;
-  };
-}
-
 const jsdocLogicalRules = jsdoc.configs["flat/logical-typescript-error"].rules ?? {};
 const jsdocContentsRules = jsdoc.configs["flat/contents-typescript-error"].rules ?? {};
 const jsdocRequirementsRules = jsdoc.configs["flat/requirements-typescript-error"].rules ?? {};
-
-const pickEnabled = (
-  src: Record<string, TSESLint.Linter.RuleEntry | undefined>,
-): Record<string, TSESLint.Linter.RuleEntry> =>
-  Object.fromEntries(
-    Object.entries(src).filter(
-      (entry): entry is [string, TSESLint.Linter.RuleEntry] => entry[1] !== undefined,
-    ),
-  );
 
 const jsdocRequireRuleForTopLevelExports: TSESLint.Linter.RuleEntry = [
   "error",
@@ -90,35 +63,8 @@ const jsdocRequireRuleForTopLevelExports: TSESLint.Linter.RuleEntry = [
   },
 ];
 
-const jsdocRecommendedRuleEntries: Record<string, TSESLint.Linter.RuleEntry> = {
-  ...pickEnabled(jsdocLogicalRules),
-  ...pickEnabled(jsdocContentsRules),
-  // TypeScript handles type-name resolution; pairing this with no-types: error
-  // would emit two diagnostics on every `@param {T}` line.
-  "jsdoc/no-undefined-types": "off",
-};
-
-const documentationPresetRuleEntries: Record<string, TSESLint.Linter.RuleEntry> = {
-  ...jsdocRecommendedRuleEntries,
-  ...pickEnabled(jsdocRequirementsRules),
-  "jsdoc/require-jsdoc": jsdocRequireRuleForTopLevelExports,
-  "jsdoc/require-description": "error",
-  "jsdoc/require-description-complete-sentence": "error",
-  "jsdoc/require-hyphen-before-param-description": ["error", "never"],
-  "jsdoc/match-description": "error",
-  "jsdoc/no-bad-blocks": "error",
-  "jsdoc/no-blank-block-descriptions": "error",
-  "jsdoc/no-blank-blocks": "error",
-  // TypeScript already provides types; @param {string} is redundant noise.
-  "jsdoc/require-param-type": "off",
-  "jsdoc/require-returns-type": "off",
-  "jsdoc/no-types": "error",
-  // @example is too aggressive for type-export-only barrels (interfaces,
-  // type aliases). Functions and consts that need an example can opt in.
-  "jsdoc/require-example": "off",
-};
-
 const sonarRecommendedConfig = sonarjs.configs.recommended;
+
 const SONAR_RULES_DROPPED_FROM_RECOMMENDED = new Set([
   // Duplicates ESLint's built-in `max-lines` rule. Consumers get cleaner
   // skip-blanks/skip-comments semantics from the built-in; keeping both
@@ -135,6 +81,7 @@ const SONAR_RULES_DROPPED_FROM_RECOMMENDED = new Set([
   // misclassifies valid comparisons against AST_NODE_TYPES as unrelated enums.
   "sonarjs/different-types-comparison",
 ]);
+
 const sonarRecommendedRules = Object.fromEntries(
   Object.entries(sonarRecommendedConfig.rules ?? {}).filter(
     (entry): entry is [string, TSESLint.Linter.RuleEntry] =>
@@ -194,6 +141,13 @@ const typeAwareLanguageOptions: NonNullable<PluginConfig["languageOptions"]> = {
   sourceType: "module",
 };
 
+interface PluginConfig {
+  languageOptions?: TSESLint.FlatConfig.Config["languageOptions"];
+  plugins: Record<string, unknown>;
+  rules: Record<string, TSESLint.Linter.RuleEntry>;
+  settings?: Record<string, unknown>;
+}
+
 const googleRuleEntries: Record<string, TSESLint.Linter.RuleEntry> = {
   ...googleCoreRuleEntries,
   ...googleTypeScriptRuleEntries,
@@ -209,6 +163,43 @@ const bundledPlugins = {
   jsdoc,
   perfectionist,
   sonarjs,
+};
+
+const pickEnabled = (
+  src: Record<string, TSESLint.Linter.RuleEntry | undefined>,
+): Record<string, TSESLint.Linter.RuleEntry> =>
+  Object.fromEntries(
+    Object.entries(src).filter(
+      (entry): entry is [string, TSESLint.Linter.RuleEntry] => entry[1] !== undefined,
+    ),
+  );
+
+const jsdocRecommendedRuleEntries: Record<string, TSESLint.Linter.RuleEntry> = {
+  ...pickEnabled(jsdocLogicalRules),
+  ...pickEnabled(jsdocContentsRules),
+  // TypeScript handles type-name resolution; pairing this with no-types: error
+  // would emit two diagnostics on every `@param {T}` line.
+  "jsdoc/no-undefined-types": "off",
+};
+
+const documentationPresetRuleEntries: Record<string, TSESLint.Linter.RuleEntry> = {
+  ...jsdocRecommendedRuleEntries,
+  ...pickEnabled(jsdocRequirementsRules),
+  "jsdoc/require-jsdoc": jsdocRequireRuleForTopLevelExports,
+  "jsdoc/require-description": "error",
+  "jsdoc/require-description-complete-sentence": "error",
+  "jsdoc/require-hyphen-before-param-description": ["error", "never"],
+  "jsdoc/match-description": "error",
+  "jsdoc/no-bad-blocks": "error",
+  "jsdoc/no-blank-block-descriptions": "error",
+  "jsdoc/no-blank-blocks": "error",
+  // TypeScript already provides types; @param {string} is redundant noise.
+  "jsdoc/require-param-type": "off",
+  "jsdoc/require-returns-type": "off",
+  "jsdoc/no-types": "error",
+  // @example is too aggressive for type-export-only barrels (interfaces,
+  // type aliases). Functions and consts that need an example can opt in.
+  "jsdoc/require-example": "off",
 };
 
 /**
@@ -252,6 +243,17 @@ export const plugin: AgentCodeGuardPlugin = {
     },
   },
 };
+
+interface AgentCodeGuardPlugin {
+  meta: typeof meta;
+  rules: typeof rules;
+  configs: {
+    recommended: PluginConfig;
+    strict: PluginConfig;
+    integrationTests: PluginConfig;
+    documentation: PluginConfig;
+  };
+}
 
 plugin.configs.recommended.plugins["agent-code-guard"] = plugin;
 plugin.configs.strict.plugins["agent-code-guard"] = plugin;

@@ -6,44 +6,6 @@ import { AST_NODE_TYPES, type TSESTree } from "@typescript-eslint/utils";
 import { createRule } from "../../utils/create-rule.js";
 import { PRINCIPLE_URL } from "../../utils/principles.js";
 
-function isEffectAcquireReleaseCall(node: TSESTree.CallExpression): boolean {
-  if (node.callee.type !== AST_NODE_TYPES.MemberExpression) {
-    return false;
-  }
-  const callee = node.callee;
-  if (callee.computed) {
-    return false;
-  }
-  if (callee.object.type !== AST_NODE_TYPES.Identifier) {
-    return false;
-  }
-  if (callee.object.name !== "Effect") {
-    return false;
-  }
-  if (callee.property.type !== AST_NODE_TYPES.Identifier) {
-    return false;
-  }
-  return callee.property.name === "acquireRelease" || callee.property.name === "acquireUseRelease";
-}
-
-function mentionsScopeFrame(node: TSESTree.Node): boolean {
-  if (
-    node.type === AST_NODE_TYPES.MemberExpression &&
-    !node.computed &&
-    node.property.type === AST_NODE_TYPES.Identifier &&
-    node.property.name === "scoped"
-  ) {
-    return true;
-  }
-  if (
-    node.type === AST_NODE_TYPES.Identifier &&
-    (node.name === "scoped" || node.name === "scopedDiscard")
-  ) {
-    return true;
-  }
-  return false;
-}
-
 /**
  * Enforces the `acquire-release-requires-scope` Agent Code Guard rule.
  */
@@ -107,3 +69,41 @@ export const acquireReleaseRequiresScope = createRule({
     };
   },
 });
+
+function isEffectAcquireReleaseCall(node: TSESTree.CallExpression): boolean {
+  if (node.callee.type !== AST_NODE_TYPES.MemberExpression) {
+    return false;
+  }
+  const callee = node.callee;
+  if (callee.computed) {
+    return false;
+  }
+  if (callee.object.type !== AST_NODE_TYPES.Identifier) {
+    return false;
+  }
+  if (callee.object.name !== "Effect") {
+    return false;
+  }
+  if (callee.property.type !== AST_NODE_TYPES.Identifier) {
+    return false;
+  }
+  return callee.property.name === "acquireRelease" || callee.property.name === "acquireUseRelease";
+}
+
+function mentionsScopeFrame(node: TSESTree.Node): boolean {
+  if (
+    node.type === AST_NODE_TYPES.MemberExpression &&
+    !node.computed &&
+    node.property.type === AST_NODE_TYPES.Identifier &&
+    node.property.name === "scoped"
+  ) {
+    return true;
+  }
+  if (
+    node.type === AST_NODE_TYPES.Identifier &&
+    (node.name === "scoped" || node.name === "scopedDiscard")
+  ) {
+    return true;
+  }
+  return false;
+}

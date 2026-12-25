@@ -105,10 +105,66 @@ const plainFnArb = fc
       `function ${functionName}(${parameterName}: number): number { return ${parameterName} + ${value}; }`,
   );
 
-/** Generates small TypeScript programs with no known guarded anti-pattern. */
+/** Generates small TypeScript programs with no known guarded anti-pattern: values, then functions. */
 export const safeSourceArb = fc
-  .array(fc.oneof(literalDeclArb, typedDeclArb, plainFnArb), { minLength: 1, maxLength: 5 })
-  .map((statements) => statements.join("\n"));
+  .tuple(
+    fc.array(fc.oneof(literalDeclArb, typedDeclArb), { maxLength: 3 }),
+    fc.array(plainFnArb, { maxLength: 2 }),
+  )
+  .filter(([values, functions]) => values.length + functions.length > 0)
+  .map(([values, functions]) => [...values, ...functions].join("\n"));
+
+/** Custom rule identifiers that publish an ESLint autofixer. */
+export const FIXABLE_RULE_IDS = Object.entries(plugin.rules)
+  .filter(([, rule]) => rule.meta.fixable)
+  .map(([name]) => `agent-code-guard/${name}`);
+
+const IDENTS_BY_SEED: Record<string, string> = {
+  "agent-code-guard/async-keyword": "foo",
+  "agent-code-guard/as-unknown-as": "raw",
+  "agent-code-guard/promise-type": "foo",
+  "agent-code-guard/then-chain": "",
+  "agent-code-guard/bare-catch": "doThing",
+  "agent-code-guard/effect-promise": "run",
+  "agent-code-guard/effect-error-erasure": "",
+  "agent-code-guard/either-discriminant": "result",
+  "agent-code-guard/manual-tagged-error": "RunError",
+  "agent-code-guard/no-conditional-chaining": "fetchUser",
+  "agent-code-guard/no-console-in-effect": "Effect",
+  "agent-code-guard/no-promise-all-in-effect": "tasks",
+  "agent-code-guard/prefer-effect-platform": "Effect",
+  "agent-code-guard/no-schema-type-cast": "value",
+  "agent-code-guard/fork-requires-lifecycle": "work",
+  "agent-code-guard/prefer-decode-effect-at-boundary": "input",
+  "agent-code-guard/require-span-on-exported-effect": "program",
+  "agent-code-guard/handler-requires-span": "handle",
+  "agent-code-guard/logger-config-at-boot": "wrap",
+  "agent-code-guard/prefer-annotate-logs": "",
+  "agent-code-guard/annotate-without-span": "",
+  "agent-code-guard/prefer-config-redacted": "apiKey",
+  "agent-code-guard/effect-foreach-requires-concurrency": "items",
+  "agent-code-guard/acquire-release-requires-scope": "open",
+  "agent-code-guard/finalizer-requires-scope": "close",
+  "agent-code-guard/gen-finally": "work",
+  "agent-code-guard/parse-into-schema-requires-effect": "input",
+  "agent-code-guard/no-effect-error-coalescing": "program",
+  "agent-code-guard/no-exported-brand-constructor": "UserId",
+  "agent-code-guard/no-unbounded-concurrency": "tasks",
+  "agent-code-guard/no-process-env-at-runtime": "port",
+  "agent-code-guard/no-env-nonnull-assert": "port",
+  "agent-code-guard/manual-result": "input",
+  "agent-code-guard/manual-option": "apply",
+  "agent-code-guard/manual-brand": "UserId",
+  "agent-code-guard/no-manual-brand-constructor": "value",
+  "agent-code-guard/record-cast": "r",
+  "agent-code-guard/no-raw-sql": "db",
+  "agent-code-guard/no-manual-enum-cast": "s",
+  "agent-code-guard/no-raw-throw-new-error": "",
+  "agent-code-guard/no-test-skip-only": "",
+  "agent-code-guard/no-example-only-tests": "",
+  "agent-code-guard/no-coverage-threshold-gate": "",
+  "agent-code-guard/no-hardcoded-assertion-literals": "result",
+};
 
 /**
  * Runs every recommended diagnostic against one source string.
@@ -214,58 +270,6 @@ export function mutate(seed: string, pad: string, ident: string, rename: string)
 export function messageDetails(messages: readonly Linter.LintMessage[]): string {
   return messages.map((message) => `  [${message.ruleId ?? "?"}] ${message.message}`).join("\n");
 }
-
-/** Custom rule identifiers that publish an ESLint autofixer. */
-export const FIXABLE_RULE_IDS = Object.entries(plugin.rules)
-  .filter(([, rule]) => rule.meta.fixable)
-  .map(([name]) => `agent-code-guard/${name}`);
-
-const IDENTS_BY_SEED: Record<string, string> = {
-  "agent-code-guard/async-keyword": "foo",
-  "agent-code-guard/as-unknown-as": "raw",
-  "agent-code-guard/promise-type": "foo",
-  "agent-code-guard/then-chain": "",
-  "agent-code-guard/bare-catch": "doThing",
-  "agent-code-guard/effect-promise": "run",
-  "agent-code-guard/effect-error-erasure": "",
-  "agent-code-guard/either-discriminant": "result",
-  "agent-code-guard/manual-tagged-error": "RunError",
-  "agent-code-guard/no-conditional-chaining": "fetchUser",
-  "agent-code-guard/no-console-in-effect": "Effect",
-  "agent-code-guard/no-promise-all-in-effect": "tasks",
-  "agent-code-guard/prefer-effect-platform": "Effect",
-  "agent-code-guard/no-schema-type-cast": "value",
-  "agent-code-guard/fork-requires-lifecycle": "work",
-  "agent-code-guard/prefer-decode-effect-at-boundary": "input",
-  "agent-code-guard/require-span-on-exported-effect": "program",
-  "agent-code-guard/handler-requires-span": "handle",
-  "agent-code-guard/logger-config-at-boot": "wrap",
-  "agent-code-guard/prefer-annotate-logs": "",
-  "agent-code-guard/annotate-without-span": "",
-  "agent-code-guard/prefer-config-redacted": "apiKey",
-  "agent-code-guard/effect-foreach-requires-concurrency": "items",
-  "agent-code-guard/acquire-release-requires-scope": "open",
-  "agent-code-guard/finalizer-requires-scope": "close",
-  "agent-code-guard/gen-finally": "work",
-  "agent-code-guard/parse-into-schema-requires-effect": "input",
-  "agent-code-guard/no-effect-error-coalescing": "program",
-  "agent-code-guard/no-exported-brand-constructor": "UserId",
-  "agent-code-guard/no-unbounded-concurrency": "tasks",
-  "agent-code-guard/no-process-env-at-runtime": "port",
-  "agent-code-guard/no-env-nonnull-assert": "port",
-  "agent-code-guard/manual-result": "input",
-  "agent-code-guard/manual-option": "apply",
-  "agent-code-guard/manual-brand": "UserId",
-  "agent-code-guard/no-manual-brand-constructor": "value",
-  "agent-code-guard/record-cast": "r",
-  "agent-code-guard/no-raw-sql": "db",
-  "agent-code-guard/no-manual-enum-cast": "s",
-  "agent-code-guard/no-raw-throw-new-error": "",
-  "agent-code-guard/no-test-skip-only": "",
-  "agent-code-guard/no-example-only-tests": "",
-  "agent-code-guard/no-coverage-threshold-gate": "",
-  "agent-code-guard/no-hardcoded-assertion-literals": "result",
-};
 
 /**
  * Returns the identifier that mutation properties may safely rename.

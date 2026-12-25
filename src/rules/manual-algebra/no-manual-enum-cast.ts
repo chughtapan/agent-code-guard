@@ -7,14 +7,6 @@ import { AST_NODE_TYPES, type TSESTree } from "@typescript-eslint/utils";
 import { createRule } from "../utils/create-rule.js";
 import { PRINCIPLE_URL } from "../utils/principles.js";
 
-function isStringLiteralType(node: TSESTree.TypeNode): boolean {
-  return (
-    node.type === AST_NODE_TYPES.TSLiteralType &&
-    node.literal.type === AST_NODE_TYPES.Literal &&
-    typeof node.literal.value === "string"
-  );
-}
-
 /**
  * Enforces the `no-manual-enum-cast` Agent Code Guard rule.
  */
@@ -50,3 +42,11 @@ export const noManualEnumCast = createRule({
     };
   },
 });
+
+function isStringLiteralType(node: TSESTree.TypeNode): boolean {
+  return (
+    node.type === AST_NODE_TYPES.TSLiteralType &&
+    node.literal.type === AST_NODE_TYPES.Literal &&
+    typeof node.literal.value === "string"
+  );
+}

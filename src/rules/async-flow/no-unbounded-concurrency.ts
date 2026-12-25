@@ -13,28 +13,6 @@ import { PRINCIPLE_URL } from "../utils/principles.js";
 
 const CONCURRENCY_METHODS = new Set(["all", "forEach", "validateAll"]);
 
-function hasUnboundedConcurrencyOption(
-  node: TSESTree.CallExpression["arguments"][number],
-): boolean {
-  return (
-    node.type === AST_NODE_TYPES.ObjectExpression &&
-    node.properties.some((property) => {
-      if (
-        property.type !== AST_NODE_TYPES.Property ||
-        property.kind !== "init" ||
-        property.method
-      ) {
-        return false;
-      }
-      const key = getStaticStringKey(property.key, property.computed);
-      if (key !== "concurrency") {
-        return false;
-      }
-      return resolveStringLiteralValue(property.value) === "unbounded";
-    })
-  );
-}
-
 /**
  * Enforces the `no-unbounded-concurrency` Agent Code Guard rule.
  */
@@ -82,3 +60,25 @@ export const noUnboundedConcurrency = createRule({
     };
   },
 });
+
+function hasUnboundedConcurrencyOption(
+  node: TSESTree.CallExpression["arguments"][number],
+): boolean {
+  return (
+    node.type === AST_NODE_TYPES.ObjectExpression &&
+    node.properties.some((property) => {
+      if (
+        property.type !== AST_NODE_TYPES.Property ||
+        property.kind !== "init" ||
+        property.method
+      ) {
+        return false;
+      }
+      const key = getStaticStringKey(property.key, property.computed);
+      if (key !== "concurrency") {
+        return false;
+      }
+      return resolveStringLiteralValue(property.value) === "unbounded";
+    })
+  );
+}

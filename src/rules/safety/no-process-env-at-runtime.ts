@@ -8,9 +8,40 @@ import { getStaticStringKey } from "../utils/ast-refinement/index.js";
 import { createRule } from "../utils/create-rule.js";
 import { PRINCIPLE_URL } from "../utils/principles.js";
 
-interface ScopeLookup {
-  getScope(node: TSESTree.Node): TSESLint.Scope.Scope;
-}
+/**
+ * Enforces the `no-process-env-at-runtime` Agent Code Guard rule.
+ */
+export const noProcessEnvAtRuntime = createRule({
+  name: "no-process-env-at-runtime",
+  meta: {
+    type: "problem",
+    docs: {
+      description:
+        "Reading `process.env.X` outside boot bypasses the env schema; environment is a boundary, validated at boot.",
+      url: PRINCIPLE_URL.VALIDATE_AT_BOUNDARY,
+    },
+    messages: {
+      noProcessEnvAtRuntime:
+        "Runtime `process.env` access — read config at the boundary with `Effect.Config` or inject a typed config object instead of touching `process.env` in application code.",
+    },
+    schema: [],
+    fixable: undefined,
+    hasSuggestions: false,
+  },
+  defaultOptions: [],
+  create(context) {
+    const { sourceCode } = context;
+
+    return {
+      MemberExpression(node) {
+        if (!isProcessEnvAccess(sourceCode, node)) {
+          return;
+        }
+        context.report({ node, messageId: "noProcessEnvAtRuntime" });
+      },
+    };
+  },
+});
 
 function isProcessEnvAccess(sourceCode: ScopeLookup, node: TSESTree.MemberExpression): boolean {
   return (
@@ -18,6 +49,10 @@ function isProcessEnvAccess(sourceCode: ScopeLookup, node: TSESTree.MemberExpres
     isProcessReference(sourceCode, node.object) &&
     getStaticStringKey(node.property, node.computed) === "env"
   );
+}
+
+interface ScopeLookup {
+  getScope(node: TSESTree.Node): TSESLint.Scope.Scope;
 }
 
 function isProcessReference(sourceCode: ScopeLookup, identifier: TSESTree.Identifier): boolean {
@@ -87,38 +122,3 @@ function resolveLiteralStringValue(node: { type: string; value?: unknown } | nul
     ? node.value
     : null;
 }
-
-/**
- * Enforces the `no-process-env-at-runtime` Agent Code Guard rule.
- */
-export const noProcessEnvAtRuntime = createRule({
-  name: "no-process-env-at-runtime",
-  meta: {
-    type: "problem",
-    docs: {
-      description:
-        "Reading `process.env.X` outside boot bypasses the env schema; environment is a boundary, validated at boot.",
-      url: PRINCIPLE_URL.VALIDATE_AT_BOUNDARY,
-    },
-    messages: {
-      noProcessEnvAtRuntime:
-        "Runtime `process.env` access — read config at the boundary with `Effect.Config` or inject a typed config object instead of touching `process.env` in application code.",
-    },
-    schema: [],
-    fixable: undefined,
-    hasSuggestions: false,
-  },
-  defaultOptions: [],
-  create(context) {
-    const { sourceCode } = context;
-
-    return {
-      MemberExpression(node) {
-        if (!isProcessEnvAccess(sourceCode, node)) {
-          return;
-        }
-        context.report({ node, messageId: "noProcessEnvAtRuntime" });
-      },
-    };
-  },
-});

@@ -3,26 +3,30 @@
  */
 
 import type { TSESLint, TSESTree } from "@typescript-eslint/utils";
-import type { FunctionImplementation, Implementation, Violation } from "./stepdown-model.js";
+import type { Implementation, Violation } from "./stepdown-model.js";
 import { createRule } from "../utils/create-rule.js";
 import { PRINCIPLE_URL } from "../utils/principles.js";
+import { buildDeclarationGraph } from "./declaration-graph.js";
+import { GRAPH_OPTION_PROPERTIES, graphOptions, type GraphRuleOptions } from "./declaration-options.js";
 import { collectCallOrder } from "./stepdown-graph.js";
 import {
   collectImplementations,
   diagnosticDeclaration,
   groupByContainer,
 } from "./stepdown-implementations.js";
-
-type MessageIds = "declarationOutOfStoryBand" | "callerMustPrecedeCallee" | "cyclicCallerMustPrecedeCallee";
+import { loadOrderOf } from "./stepdown-load-order.js";
 
 /**
  * Enforces exported/internal and class visibility story bands before ordering
- * direct local calls within each band. An exported function that an earlier
- * function calls may sit below its caller, and a helper with several callers
- * may sit anywhere among them. The rule intentionally does not fix:
+ * local callers above the functions they use within each band. A top-level
+ * function is a `function` declaration or a `const` bound to a function. An
+ * exported function that an earlier function uses may sit below its caller,
+ * and a helper with several callers may sit anywhere among them. A `const`
+ * function that module evaluation order needs above its caller, above an
+ * export or above a value stays there. The rule intentionally does not fix:
  * moving declarations can change evaluation order.
  */
-export const preferStepdownFunctionOrder = createRule<[], MessageIds>({
+export const preferStepdownFunctionOrder = createRule<Options, MessageIds>({
   name: "prefer-stepdown-function-order",
   meta: {
     type: "suggestion",
@@ -39,12 +43,12 @@ export const preferStepdownFunctionOrder = createRule<[], MessageIds>({
       cyclicCallerMustPrecedeCallee:
         "{{caller}} and {{blocker}} form a declaration cycle that must precede their direct local callee {{callee}} in the {{band}} story band.",
     },
-    schema: [],
+    schema: [{ type: "object", properties: GRAPH_OPTION_PROPERTIES, additionalProperties: false }],
     fixable: undefined,
     hasSuggestions: false,
   },
-  defaultOptions: [],
-  create(context) {
+  defaultOptions: [{}],
+  create(context, [options]) {
     const calls: TSESTree.CallExpression[] = [];
     const classBodies: TSESTree.ClassBody[] = [];
     return {
@@ -55,29 +59,45 @@ export const preferStepdownFunctionOrder = createRule<[], MessageIds>({
         classBodies.push(node);
       },
       "Program:exit"(program) {
-        reportViolations(context, program, classBodies, calls);
+        reportViolations(context, { program, classBodies, calls, options });
       },
     };
   },
 });
 
-function reportViolations(
-  context: Readonly<TSESLint.RuleContext<MessageIds, []>>,
-  program: TSESTree.Program,
-  classBodies: readonly TSESTree.ClassBody[],
-  calls: readonly TSESTree.CallExpression[],
-): void {
-  const implementations = collectImplementations(program, classBodies);
+type Options = readonly [GraphRuleOptions?];
+
+type MessageIds = "declarationOutOfStoryBand" | "callerMustPrecedeCallee" | "cyclicCallerMustPrecedeCallee";
+
+function reportViolations(context: StepdownContext, file: LintedFile): void {
+  const wrappers = graphOptions(file.options);
+  const loadOrder = loadOrderOf(buildDeclarationGraph(file.program, context.sourceCode, wrappers));
+  const implementations = collectImplementations(file.program, file.classBodies, wrappers);
   const byFunction = functionImplementations(implementations);
-  const { violations, belowCaller } = collectCallOrder(calls, implementations, byFunction, context.sourceCode);
-  reportBandViolations(context, groupByContainer(implementations), belowCaller);
+  const { violations, belowCaller } = collectCallOrder(file.calls, implementations, byFunction, context.sourceCode);
+  reportBandViolations(context, groupByContainer(implementations), {
+    belowCaller,
+    heldAtLoad: loadOrder.heldAtLoad,
+  });
   for (const violation of violations) {
-    reportEdgeViolation(context, violation);
+    // The callee cannot move below the caller's whole component when evaluation order pins it above.
+    if (!loadOrder.isHeldAbove(violation.edge.callee, violation.cycleBlocker ?? violation.edge.caller)) {
+      reportEdgeViolation(context, violation);
+    }
   }
 }
 
+type StepdownContext = Readonly<TSESLint.RuleContext<MessageIds, Options>>;
+
+interface LintedFile {
+  readonly program: TSESTree.Program;
+  readonly classBodies: readonly TSESTree.ClassBody[];
+  readonly calls: readonly TSESTree.CallExpression[];
+  readonly options: Options[0];
+}
+
 function reportEdgeViolation(
-  context: Readonly<TSESLint.RuleContext<MessageIds, []>>,
+  context: StepdownContext,
   violation: Violation,
 ): void {
   const { edge, cycleBlocker } = violation;
@@ -95,22 +115,32 @@ function reportEdgeViolation(
 
 function functionImplementations(
   implementations: readonly Implementation[],
-): WeakMap<FunctionImplementation, Implementation> {
+): WeakMap<TSESTree.Node, Implementation> {
   return new WeakMap(implementations.map((implementation) => [implementation.function, implementation]));
 }
 
 function reportBandViolations(
-  context: Readonly<TSESLint.RuleContext<MessageIds, []>>,
+  context: StepdownContext,
   groups: ReadonlyMap<TSESTree.Program | TSESTree.ClassBody, readonly Implementation[]>,
-  belowCaller: ReadonlySet<Implementation>,
+  allowances: BandAllowances,
 ): void {
   for (const members of groups.values()) {
-    reportContainerBandViolations(context, members, belowCaller);
+    // A function held above an export or a value is where it has to be, so it starts no internal band.
+    const banded = members.filter((member) => !allowances.heldAtLoad.has(member.declaration));
+    reportContainerBandViolations(context, banded, allowances.belowCaller);
   }
 }
 
+/** The declarations that may sit outside their story band. */
+interface BandAllowances {
+  /** Exported functions that an earlier function uses. */
+  readonly belowCaller: ReadonlySet<Implementation>;
+  /** Declarations that an export or a value below them evaluates at load, internal `const` functions among them. */
+  readonly heldAtLoad: ReadonlySet<TSESTree.Node>;
+}
+
 function reportContainerBandViolations(
-  context: Readonly<TSESLint.RuleContext<MessageIds, []>>,
+  context: StepdownContext,
   members: readonly Implementation[],
   belowCaller: ReadonlySet<Implementation>,
 ): void {
@@ -129,7 +159,7 @@ function reportContainerBandViolations(
 }
 
 function reportBandViolation(
-  context: Readonly<TSESLint.RuleContext<MessageIds, []>>,
+  context: StepdownContext,
   member: Implementation,
   previousBand: string,
 ): void {

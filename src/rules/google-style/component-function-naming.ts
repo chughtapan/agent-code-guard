@@ -13,6 +13,83 @@ import {
   returnTypeSignalsComponent,
 } from "./component-return-signals.js";
 
+const CONSTANT_CASE_PATTERN = /^[A-Z][A-Z0-9_]*$/;
+
+/**
+ * Enforces Google Style's TSX-specific UpperCamelCase exception without
+ * allowing ordinary functions to use type-like names.
+ */
+export const componentFunctionNaming = createRule({
+  name: "component-function-naming",
+  meta: {
+    type: "suggestion",
+    docs: {
+      description:
+        "TSX component functions use UpperCamelCase while ordinary functions remain lowerCamelCase.",
+      url: PRINCIPLE_URL.DISCIPLINE,
+    },
+    messages: {
+      componentUpperCamel:
+        "TSX component functions must use UpperCamelCase.",
+      ordinaryLowerCamel:
+        "Only TSX component functions may use UpperCamelCase; ordinary functions must use lowerCamelCase.",
+    },
+    schema: [],
+    fixable: undefined,
+    hasSuggestions: false,
+  },
+  defaultOptions: [],
+  create(context) {
+    const sourceCode = context.sourceCode;
+    const candidates: FunctionCandidate[] = [];
+    const jsxBindings = new Set<TSESLint.Scope.Variable>();
+    const recordedReturns =
+      new Map<CandidateFunction, Array<TSESTree.Expression | null>>();
+    const state: ClassificationState = { jsxBindings, recordedReturns };
+
+    return {
+      FunctionDeclaration(node) {
+        if (node.id === null) {
+          return;
+        }
+        candidates.push({ binding: declaredVariable(sourceCode, node, node.id.name),
+          functionNode: node, globalVariable: false, name: node.id, variable: false });
+      },
+      JSXOpeningElement(node) {
+        if (node.name.type !== AST_NODE_TYPES.JSXIdentifier) {
+          return;
+        }
+        const binding = resolveScopeVariable(sourceCode, node.name);
+        if (binding !== null) {
+          jsxBindings.add(binding);
+        }
+      },
+      "Program:exit"() {
+        for (const candidate of candidates) {
+          reportCandidate(context, state, candidate);
+        }
+      },
+      ReturnStatement(node) {
+        const owner = containingFunction(node);
+        if (owner === null) {
+          return;
+        }
+        const values = recordedReturns.get(owner) ?? [];
+        values.push(node.argument);
+        recordedReturns.set(owner, values);
+      },
+      VariableDeclarator(node) {
+        if (node.id.type !== AST_NODE_TYPES.Identifier || !isFunctionInitializer(node.init)) {
+          return;
+        }
+        candidates.push({ binding: declaredVariable(sourceCode, node, node.id.name),
+          functionNode: node.init,
+          globalVariable: topLevelVariable(node), name: node.id, variable: true });
+      },
+    };
+  },
+});
+
 interface FunctionCandidate {
   readonly binding: TSESLint.Scope.Variable | null;
   readonly functionNode: CandidateFunction;
@@ -28,8 +105,6 @@ interface ClassificationState {
     ReadonlyArray<TSESTree.Expression | null>
   >;
 }
-
-const CONSTANT_CASE_PATTERN = /^[A-Z][A-Z0-9_]*$/;
 
 function containingFunction(node: TSESTree.Node): CandidateFunction | null {
   let current: TSESTree.Node | null | undefined = node.parent;
@@ -112,78 +187,3 @@ function isComponent(
     candidate.functionNode,
   );
 }
-
-/**
- * Enforces Google Style's TSX-specific UpperCamelCase exception without
- * allowing ordinary functions to use type-like names.
- */
-export const componentFunctionNaming = createRule({
-  name: "component-function-naming",
-  meta: {
-    type: "suggestion",
-    docs: {
-      description:
-        "TSX component functions use UpperCamelCase while ordinary functions remain lowerCamelCase.",
-      url: PRINCIPLE_URL.DISCIPLINE,
-    },
-    messages: {
-      componentUpperCamel:
-        "TSX component functions must use UpperCamelCase.",
-      ordinaryLowerCamel:
-        "Only TSX component functions may use UpperCamelCase; ordinary functions must use lowerCamelCase.",
-    },
-    schema: [],
-    fixable: undefined,
-    hasSuggestions: false,
-  },
-  defaultOptions: [],
-  create(context) {
-    const sourceCode = context.sourceCode;
-    const candidates: FunctionCandidate[] = [];
-    const jsxBindings = new Set<TSESLint.Scope.Variable>();
-    const recordedReturns =
-      new Map<CandidateFunction, Array<TSESTree.Expression | null>>();
-    const state: ClassificationState = { jsxBindings, recordedReturns };
-
-    return {
-      FunctionDeclaration(node) {
-        if (node.id === null) {
-          return;
-        }
-        candidates.push({ binding: declaredVariable(sourceCode, node, node.id.name),
-          functionNode: node, globalVariable: false, name: node.id, variable: false });
-      },
-      JSXOpeningElement(node) {
-        if (node.name.type !== AST_NODE_TYPES.JSXIdentifier) {
-          return;
-        }
-        const binding = resolveScopeVariable(sourceCode, node.name);
-        if (binding !== null) {
-          jsxBindings.add(binding);
-        }
-      },
-      "Program:exit"() {
-        for (const candidate of candidates) {
-          reportCandidate(context, state, candidate);
-        }
-      },
-      ReturnStatement(node) {
-        const owner = containingFunction(node);
-        if (owner === null) {
-          return;
-        }
-        const values = recordedReturns.get(owner) ?? [];
-        values.push(node.argument);
-        recordedReturns.set(owner, values);
-      },
-      VariableDeclarator(node) {
-        if (node.id.type !== AST_NODE_TYPES.Identifier || !isFunctionInitializer(node.init)) {
-          return;
-        }
-        candidates.push({ binding: declaredVariable(sourceCode, node, node.id.name),
-          functionNode: node.init,
-          globalVariable: topLevelVariable(node), name: node.id, variable: true });
-      },
-    };
-  },
-});

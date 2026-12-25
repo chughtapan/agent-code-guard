@@ -6,6 +6,7 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from "@typescript-eslint/utils";
 import { createRule } from "../utils/create-rule.js";
 import { PRINCIPLE_URL } from "../utils/principles.js";
+import { missesEntryLink } from "./file-overview-entry-link.js";
 import { type ParsedJsdocBlock, parseJsdocBlocks } from "./jsdoc-fragments.js";
 import {
   type BareImportBarrierMessageId,
@@ -15,27 +16,70 @@ import {
 } from "./side-effect-import-barriers.js";
 
 const LICENSE_PREFIX = /^(SPDX-License-Identifier:|SPDX-FileCopyrightText:|Copyright|©)/u;
+
 // eslint-disable-next-line sonarjs/regex-complexity -- This is the bounded TypeScript triple-slash directive grammar.
 const TRIPLE_SLASH_DIRECTIVE = /^\/\/\/\s*<(?:reference\s+(?:path|types|lib)=(?:"[^"]+"|'[^']+')|amd-module\s+name=(?:"[^"]+"|'[^']+')|amd-dependency\s+path=(?:"[^"]+"|'[^']+'))\s*\/?>(?:\s*)$/u;
 
-type MessageIds =
-  | "missingCanonicalFileOverview"
-  | "multipleCanonicalFileOverviews"
-  | "duplicateFileTag"
-  | "disallowedPreamble"
-  | "contentBeforeFileOverview"
-  | "importShellInterrupted"
-  | BareImportBarrierMessageId;
-
-type ShellContext = Readonly<TSESLint.RuleContext<MessageIds, readonly []>>;
-type ImportShellState = "preamble" | "imports" | "after";
-
-interface OverviewPhaseOptions {
-  readonly context: ShellContext;
-  readonly sourceCode: TSESLint.SourceCode;
-  readonly program: TSESTree.Program;
-  readonly overview?: ParsedJsdocBlock;
-}
+/**
+ * Enforces a canonical JSDoc overview, a contiguous import shell, and paired
+ * bare-import barriers. On request, the overview must link an exported
+ * declaration.
+ */
+export const requireStableFileShell = createRule<Options, MessageIds>({
+  name: "require-stable-file-shell",
+  meta: {
+    type: "problem",
+    docs: {
+      description: "Requires one canonical @file overview and reasoned hard partitions around bare side-effect imports.",
+      url: PRINCIPLE_URL.DISCIPLINE,
+    },
+    messages: {
+      missingCanonicalFileOverview: "File requires exactly one canonical JSDoc @file overview.",
+      multipleCanonicalFileOverviews: "File contains more than one canonical JSDoc @file overview.",
+      duplicateFileTag: "A canonical JSDoc overview contains more than one @file tag.",
+      fileOverviewMissingEntryLink:
+        "The @file overview must say where to start reading with an inline {@link Name} to a declaration this file exports.",
+      disallowedPreamble: "Only a byte-zero hashbang and SPDX/copyright comments may precede the @file overview.",
+      contentBeforeFileOverview: "Code or an import appears before the canonical @file overview.",
+      importShellInterrupted: "Import declarations must form one contiguous shell after the overview preamble.",
+      missingSideEffectImportBeginBarrier: "Bare side-effect import requires an immediately preceding evaluation-order begin barrier.",
+      missingSideEffectImportEndBarrier: "Bare side-effect import requires an immediately following evaluation-order end barrier.",
+      invalidSideEffectImportBarrier: "Side-effect import barriers must use the exact evaluation-order marker grammar.",
+      mismatchedSideEffectImportBarrier: "Side-effect import begin and end barriers must state the identical evaluation-order reason.",
+    },
+    schema: [
+      {
+        type: "object",
+        properties: { entryLink: { type: "string", enum: ["off", "exported"], default: "off" } },
+        additionalProperties: false,
+      },
+    ],
+    fixable: undefined,
+    hasSuggestions: false,
+  },
+  defaultOptions: [{ entryLink: "off" }],
+  create(context, [options]) {
+    return {
+      "Program:exit"(program: TSESTree.Program) {
+        const sourceCode = context.sourceCode;
+        const overview = reportOverviewViolations(context, sourceCode, program, parseJsdocBlocks(sourceCode));
+        const overviewOptions = { context, sourceCode, program, overview };
+        reportOverviewPreambleViolations(overviewOptions);
+        if (options?.entryLink === "exported") {
+          reportMissingEntryLink(overviewOptions);
+        }
+        reportImportShellViolations(overviewOptions);
+        reportBareImportBarrierViolations({
+          sourceCode,
+          program,
+          report(statement, messageId) {
+            context.report({ node: statement, messageId });
+          },
+        });
+      },
+    };
+  },
+});
 
 function reportOverviewViolations(
   context: ShellContext,
@@ -61,6 +105,20 @@ function reportOverviewViolations(
   return canonical.at(0);
 }
 
+type ShellContext = Readonly<TSESLint.RuleContext<MessageIds, Options>>;
+
+type Options = readonly [{ readonly entryLink?: "exported" | "off" }?];
+
+type MessageIds =
+  | "missingCanonicalFileOverview"
+  | "multipleCanonicalFileOverviews"
+  | "duplicateFileTag"
+  | "fileOverviewMissingEntryLink"
+  | "disallowedPreamble"
+  | "contentBeforeFileOverview"
+  | "importShellInterrupted"
+  | BareImportBarrierMessageId;
+
 function reportOverviewPreambleViolations(options: OverviewPhaseOptions): void {
   const { context, overview, program, sourceCode } = options;
   if (overview === undefined) {
@@ -77,6 +135,23 @@ function reportOverviewPreambleViolations(options: OverviewPhaseOptions): void {
   reportInterimComments(context, program, overview);
 }
 
+interface OverviewPhaseOptions {
+  readonly context: ShellContext;
+  readonly sourceCode: TSESLint.SourceCode;
+  readonly program: TSESTree.Program;
+  readonly overview?: ParsedJsdocBlock;
+}
+
+function reportMissingEntryLink(options: OverviewPhaseOptions): void {
+  const { context, overview, program, sourceCode } = options;
+  if (overview === undefined || !missesEntryLink(overview, program, sourceCode)) {
+    return;
+  }
+  for (const tag of overview.tags.filter(({ tag: name }) => name === "file")) {
+    context.report({ loc: tag.loc, messageId: "fileOverviewMissingEntryLink" });
+  }
+}
+
 function reportImportShellViolations(options: OverviewPhaseOptions): void {
   const { context, overview, program, sourceCode } = options;
   let state: ImportShellState = "preamble";
@@ -90,6 +165,8 @@ function reportImportShellViolations(options: OverviewPhaseOptions): void {
     }
   }
 }
+
+type ImportShellState = "preamble" | "imports" | "after";
 
 function canonicalBlocks(blocks: readonly ParsedJsdocBlock[]): readonly ParsedJsdocBlock[] {
   return blocks.filter((block) => {
@@ -244,49 +321,3 @@ function reportIndex(
   const loc = context.sourceCode.getLocFromIndex(index);
   context.report({ loc: { start: loc, end: loc }, messageId });
 }
-
-/** Enforces a canonical JSDoc overview, contiguous import shell, and paired bare-import barriers. */
-export const requireStableFileShell = createRule({
-  name: "require-stable-file-shell",
-  meta: {
-    type: "problem",
-    docs: {
-      description: "Requires one canonical @file overview and reasoned hard partitions around bare side-effect imports.",
-      url: PRINCIPLE_URL.DISCIPLINE,
-    },
-    messages: {
-      missingCanonicalFileOverview: "File requires exactly one canonical JSDoc @file overview.",
-      multipleCanonicalFileOverviews: "File contains more than one canonical JSDoc @file overview.",
-      duplicateFileTag: "A canonical JSDoc overview contains more than one @file tag.",
-      disallowedPreamble: "Only a byte-zero hashbang and SPDX/copyright comments may precede the @file overview.",
-      contentBeforeFileOverview: "Code or an import appears before the canonical @file overview.",
-      importShellInterrupted: "Import declarations must form one contiguous shell after the overview preamble.",
-      missingSideEffectImportBeginBarrier: "Bare side-effect import requires an immediately preceding evaluation-order begin barrier.",
-      missingSideEffectImportEndBarrier: "Bare side-effect import requires an immediately following evaluation-order end barrier.",
-      invalidSideEffectImportBarrier: "Side-effect import barriers must use the exact evaluation-order marker grammar.",
-      mismatchedSideEffectImportBarrier: "Side-effect import begin and end barriers must state the identical evaluation-order reason.",
-    },
-    schema: [],
-    fixable: undefined,
-    hasSuggestions: false,
-  },
-  defaultOptions: [],
-  create(context) {
-    return {
-      "Program:exit"(program: TSESTree.Program) {
-        const sourceCode = context.sourceCode;
-        const overview = reportOverviewViolations(context, sourceCode, program, parseJsdocBlocks(sourceCode));
-        const overviewOptions = { context, sourceCode, program, overview };
-        reportOverviewPreambleViolations(overviewOptions);
-        reportImportShellViolations(overviewOptions);
-        reportBareImportBarrierViolations({
-          sourceCode,
-          program,
-          report(statement, messageId) {
-            context.report({ node: statement, messageId });
-          },
-        });
-      },
-    };
-  },
-});

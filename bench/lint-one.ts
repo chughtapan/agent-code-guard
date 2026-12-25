@@ -6,13 +6,6 @@ import { ESLint } from "eslint";
 import crypto from "node:crypto";
 import { performance } from "node:perf_hooks";
 
-interface Args {
-  readonly cwd: string;
-  readonly patterns: readonly string[];
-  readonly repeats: number;
-  readonly dumpPath: string | null;
-}
-
 try {
   const args = parseArgs(process.argv.slice(2));
   const eslint = new ESLint({ cwd: args.cwd });
@@ -94,6 +87,13 @@ function parseArgs(argv: readonly string[]): Args {
   }
   const patterns = (patternsCsv ?? "src/**/*.ts").split(",");
   return { cwd, patterns, repeats, dumpPath };
+}
+
+interface Args {
+  readonly cwd: string;
+  readonly patterns: readonly string[];
+  readonly repeats: number;
+  readonly dumpPath: string | null;
 }
 
 function parseCount(flag: string, value: string): number {

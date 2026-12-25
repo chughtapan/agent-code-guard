@@ -7,8 +7,6 @@ import { AST_NODE_TYPES, type TSESTree } from "@typescript-eslint/utils";
 import { createRule } from "../utils/create-rule.js";
 import { PRINCIPLE_URL } from "../utils/principles.js";
 
-type Options = readonly [{ readonly max?: number; readonly factories?: readonly string[] }?];
-
 const DEFAULT_MAX = 1;
 
 // Default exemption list covers Effect's tag-class factories. Override
@@ -28,37 +26,6 @@ const DEFAULT_TAG_CLASS_FACTORIES: readonly string[] = [
   "Effect.Service",
   "Effect.Tag",
 ];
-
-function extendsTagClassFactory(
-  node: TSESTree.ClassDeclaration | TSESTree.ClassExpression,
-  factories: ReadonlySet<string>,
-): boolean {
-  if (node.superClass === null) {
-    return false;
-  }
-  const factory = factoryMemberName(node.superClass);
-  return factory !== null && factories.has(factory);
-}
-
-function factoryMemberName(node: TSESTree.Expression): string | null {
-  let current: TSESTree.Expression | TSESTree.Super = node;
-  while (current.type === AST_NODE_TYPES.CallExpression) {
-    current = current.callee;
-  }
-  if (current.type !== AST_NODE_TYPES.MemberExpression) {
-    return null;
-  }
-  if (current.computed) {
-    return null;
-  }
-  if (current.object.type !== AST_NODE_TYPES.Identifier) {
-    return null;
-  }
-  if (current.property.type !== AST_NODE_TYPES.Identifier) {
-    return null;
-  }
-  return `${current.object.name}.${current.property.name}`;
-}
 
 /**
  * Enforces the `max-non-trivial-classes-per-file` Agent Code Guard rule.
@@ -123,3 +90,36 @@ export const maxNonTrivialClassesPerFile = createRule<Options, "tooMany">({
     };
   },
 });
+
+type Options = readonly [{ readonly max?: number; readonly factories?: readonly string[] }?];
+
+function extendsTagClassFactory(
+  node: TSESTree.ClassDeclaration | TSESTree.ClassExpression,
+  factories: ReadonlySet<string>,
+): boolean {
+  if (node.superClass === null) {
+    return false;
+  }
+  const factory = factoryMemberName(node.superClass);
+  return factory !== null && factories.has(factory);
+}
+
+function factoryMemberName(node: TSESTree.Expression): string | null {
+  let current: TSESTree.Expression | TSESTree.Super = node;
+  while (current.type === AST_NODE_TYPES.CallExpression) {
+    current = current.callee;
+  }
+  if (current.type !== AST_NODE_TYPES.MemberExpression) {
+    return null;
+  }
+  if (current.computed) {
+    return null;
+  }
+  if (current.object.type !== AST_NODE_TYPES.Identifier) {
+    return null;
+  }
+  if (current.property.type !== AST_NODE_TYPES.Identifier) {
+    return null;
+  }
+  return `${current.object.name}.${current.property.name}`;
+}

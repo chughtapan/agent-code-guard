@@ -6,42 +6,33 @@ import { AST_NODE_TYPES, type TSESLint, type TSESTree } from "@typescript-eslint
 import { createRule } from "../../utils/create-rule.js";
 import { PRINCIPLE_URL } from "../../utils/principles.js";
 
-type MessageId = "missingSpan" | "preferFn";
-
-type Context = TSESLint.RuleContext<MessageId, []>;
-
-type ExportedFunction =
-  | TSESTree.FunctionDeclaration
-  | TSESTree.ArrowFunctionExpression
-  | TSESTree.FunctionExpression;
-
 /**
- * An exported function that returns one Effect carrying its own span. A span given options does
- * not count, because the options may read the function's arguments.
+ * Enforces the `require-span-on-exported-effect` Agent Code Guard rule.
  */
-interface SpannedFunction {
-  readonly declared: ExportedFunction;
-  readonly spanName: string;
-  /** The generator that becomes the `Effect.fn` body unchanged, when the rewrite is mechanical. */
-  readonly generator: TSESTree.FunctionExpression | null;
-}
-
-interface ReturnedSpan {
-  readonly spanName: string;
-  /** The `Effect.gen` call, when nothing but the span is piped onto it. */
-  readonly gen: TSESTree.CallExpression | null;
-}
-
-interface PendingExport {
-  readonly node: TSESTree.Node;
-  readonly name: string;
-  hasEffectGen: boolean;
-  hasWithSpan: boolean;
-}
-
-interface ExportScan {
-  pending: PendingExport | null;
-}
+export const requireSpanOnExportedEffect = createRule({
+  name: "require-span-on-exported-effect",
+  meta: {
+    type: "problem",
+    docs: {
+      description:
+        "Public Effect entrypoints must carry a span so the diagnostic chain survives across the boundary.",
+      url: PRINCIPLE_URL.ERRORS_ARE_TYPED,
+    },
+    messages: {
+      missingSpan:
+        'Exported Effect `{{name}}` defines an Effect.gen body without a span; add `Effect.withSpan("{{name}}")` so the trace shows up under its name.',
+      preferFn:
+        'Exported function `{{name}}` returns one Effect and sets its span by hand; define it as `Effect.fn("{{spanName}}")(function* (...) { ... }, ...steps)`, which names the span and records the call site. A step that needs the arguments receives them after the effect.',
+    },
+    schema: [],
+    fixable: "code",
+    hasSuggestions: false,
+  },
+  defaultOptions: [],
+  create(context) {
+    return spanListeners(context, { pending: null });
+  },
+});
 
 function spanListeners(context: Context, scan: ExportScan): TSESLint.RuleListener {
   return {
@@ -67,6 +58,21 @@ function spanListeners(context: Context, scan: ExportScan): TSESLint.RuleListene
       finishExport(context, scan);
     },
   };
+}
+
+type Context = TSESLint.RuleContext<MessageId, []>;
+
+type MessageId = "missingSpan" | "preferFn";
+
+interface ExportScan {
+  pending: PendingExport | null;
+}
+
+interface PendingExport {
+  readonly node: TSESTree.Node;
+  readonly name: string;
+  hasEffectGen: boolean;
+  hasWithSpan: boolean;
 }
 
 function exportName(node: TSESTree.ExportNamedDeclaration): string | null {
@@ -121,6 +127,22 @@ function spannedFunction(declaration: TSESTree.Node, name: string): SpannedFunct
   return { declared, spanName: span.spanName, generator: generatorOf(gen) };
 }
 
+/**
+ * An exported function that returns one Effect carrying its own span. A span given options does
+ * not count, because the options may read the function's arguments.
+ */
+interface SpannedFunction {
+  readonly declared: ExportedFunction;
+  readonly spanName: string;
+  /** The generator that becomes the `Effect.fn` body unchanged, when the rewrite is mechanical. */
+  readonly generator: TSESTree.FunctionExpression | null;
+}
+
+type ExportedFunction =
+  | TSESTree.FunctionDeclaration
+  | TSESTree.ArrowFunctionExpression
+  | TSESTree.FunctionExpression;
+
 function returnedSpan(declared: ExportedFunction, name: string): ReturnedSpan | null {
   if (declared.async || declared.generator) {
     return null;
@@ -130,6 +152,12 @@ function returnedSpan(declared: ExportedFunction, name: string): ReturnedSpan | 
     return null;
   }
   return isEffectGen(returned) ? { spanName: name, gen: returned } : pipedSpan(returned, name);
+}
+
+interface ReturnedSpan {
+  readonly spanName: string;
+  /** The `Effect.gen` call, when nothing but the span is piped onto it. */
+  readonly gen: TSESTree.CallExpression | null;
 }
 
 function exportedFunction(declaration: TSESTree.Node): ExportedFunction | null {
@@ -278,31 +306,3 @@ function memberNamed(node: TSESTree.Node, property: string): TSESTree.MemberExpr
     ? node
     : null;
 }
-
-/**
- * Enforces the `require-span-on-exported-effect` Agent Code Guard rule.
- */
-export const requireSpanOnExportedEffect = createRule({
-  name: "require-span-on-exported-effect",
-  meta: {
-    type: "problem",
-    docs: {
-      description:
-        "Public Effect entrypoints must carry a span so the diagnostic chain survives across the boundary.",
-      url: PRINCIPLE_URL.ERRORS_ARE_TYPED,
-    },
-    messages: {
-      missingSpan:
-        'Exported Effect `{{name}}` defines an Effect.gen body without a span; add `Effect.withSpan("{{name}}")` so the trace shows up under its name.',
-      preferFn:
-        'Exported function `{{name}}` returns one Effect and sets its span by hand; define it as `Effect.fn("{{spanName}}")(function* (...) { ... }, ...steps)`, which names the span and records the call site. A step that needs the arguments receives them after the effect.',
-    },
-    schema: [],
-    fixable: "code",
-    hasSuggestions: false,
-  },
-  defaultOptions: [],
-  create(context) {
-    return spanListeners(context, { pending: null });
-  },
-});

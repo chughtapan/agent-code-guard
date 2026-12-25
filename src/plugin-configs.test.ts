@@ -13,6 +13,8 @@ const verticalOrganizationRuleIds = [
   "@typescript-eslint/adjacent-overload-signatures",
   "agent-code-guard/no-vacuous-jsdoc",
   "agent-code-guard/prefer-stepdown-function-order",
+  "agent-code-guard/prefer-type-below-first-use",
+  "agent-code-guard/prefer-values-above-functions",
   "agent-code-guard/require-stable-file-shell",
   "import-x/first",
   "jsdoc/require-file-overview",
@@ -106,6 +108,8 @@ it("ships the complete vertical-organization surface at error outside documentat
       "agent-code-guard/no-vacuous-jsdoc": "error",
       "agent-code-guard/require-stable-file-shell": "error",
       "agent-code-guard/prefer-stepdown-function-order": "error",
+      "agent-code-guard/prefer-type-below-first-use": "error",
+      "agent-code-guard/prefer-values-above-functions": "error",
       "@typescript-eslint/adjacent-overload-signatures": "error",
       "import-x/first": "error",
       "jsdoc/require-file-overview": "error",
@@ -131,9 +135,11 @@ it("registers exactly the published rule surface", () => {
   expect(verticalIds).toEqual([
     "no-vacuous-jsdoc",
     "prefer-stepdown-function-order",
+    "prefer-type-below-first-use",
+    "prefer-values-above-functions",
     "require-stable-file-shell",
   ]);
-  expect(Object.keys(plugin.rules)).toHaveLength(65);
+  expect(Object.keys(plugin.rules)).toHaveLength(67);
 });
 
 it("does not expose the removed TypeScript quality-gate rule", () => {

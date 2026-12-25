@@ -8,29 +8,6 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-interface ResolvedConfig {
-  readonly languageOptions: { readonly parserOptions: unknown };
-  readonly rules: Readonly<Record<string, unknown>>;
-}
-
-const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const eslint = new ESLint({ cwd: repositoryRoot });
-const VERTICAL_ORGANIZATION_RULES = [
-  "@typescript-eslint/adjacent-overload-signatures",
-  "agent-code-guard/no-vacuous-jsdoc",
-  "agent-code-guard/prefer-stepdown-function-order",
-  "agent-code-guard/require-stable-file-shell",
-  "import-x/first",
-  "jsdoc/require-file-overview",
-  "perfectionist/sort-export-attributes",
-  "perfectionist/sort-exports",
-  "perfectionist/sort-heritage-clauses",
-  "perfectionist/sort-import-attributes",
-  "perfectionist/sort-imports",
-  "perfectionist/sort-named-exports",
-  "perfectionist/sort-named-imports",
-] as const;
-
 const HANDWRITTEN_TYPESCRIPT_PATHS = [
   "src/index.ts",
   "bench/lint-bench.ts",
@@ -51,6 +28,16 @@ const GLOBALLY_IGNORED_PATHS = [
   "bench/fixtures/generated.ts",
 ];
 
+const handwrittenPathArbitrary = fc
+  .tuple(
+    fc.constantFrom("src", "src/rules/safety", "bench", "scripts", "tests", "src/test-support"),
+    fc.constantFrom("index", "module", "helper", "types.d", "widget.test"),
+    fc.constantFrom(".ts", ".tsx", ".mts", ".cts"),
+  )
+  .map(([directory, base, extension]) => `${directory}/${base}${extension}`);
+
+const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+
 const PROJECT_SERVICE_PARSER_OPTIONS = {
   projectService: {
     allowDefaultProject: [
@@ -69,13 +56,25 @@ const TEST_PROJECT_PARSER_OPTIONS = {
   tsconfigRootDir: repositoryRoot,
 };
 
-const handwrittenPathArbitrary = fc
-  .tuple(
-    fc.constantFrom("src", "src/rules/safety", "bench", "scripts", "tests", "src/test-support"),
-    fc.constantFrom("index", "module", "helper", "types.d", "widget.test"),
-    fc.constantFrom(".ts", ".tsx", ".mts", ".cts"),
-  )
-  .map(([directory, base, extension]) => `${directory}/${base}${extension}`);
+const VERTICAL_ORGANIZATION_RULES = [
+  "@typescript-eslint/adjacent-overload-signatures",
+  "agent-code-guard/no-vacuous-jsdoc",
+  "agent-code-guard/prefer-stepdown-function-order",
+  "agent-code-guard/prefer-type-below-first-use",
+  "agent-code-guard/prefer-values-above-functions",
+  "agent-code-guard/require-stable-file-shell",
+  "import-x/first",
+  "jsdoc/require-file-overview",
+  "perfectionist/sort-export-attributes",
+  "perfectionist/sort-exports",
+  "perfectionist/sort-heritage-clauses",
+  "perfectionist/sort-import-attributes",
+  "perfectionist/sort-imports",
+  "perfectionist/sort-named-exports",
+  "perfectionist/sort-named-imports",
+] as const;
+
+const eslint = new ESLint({ cwd: repositoryRoot });
 
 async function expectStrictProjectDefaults(filePath: string) {
   const config = await configFor(filePath);
@@ -121,6 +120,11 @@ function isResolvedConfig(value: unknown): value is ResolvedConfig {
     return false;
   }
   return "parserOptions" in languageOptions;
+}
+
+interface ResolvedConfig {
+  readonly languageOptions: { readonly parserOptions: unknown };
+  readonly rules: Readonly<Record<string, unknown>>;
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {

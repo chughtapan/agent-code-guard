@@ -20,12 +20,54 @@ const PARAMETER_WRAPPER_TYPES: ReadonlySet<string> = new Set([
   AST_NODE_TYPES.TSParameterProperty,
 ]);
 
-type ObjectParameterContext = Readonly<{
-  report(descriptor: {
-    messageId: "computedDestructuring" | "nestedDestructuring";
-    node: TSESTree.Node;
-  }): void;
-}>;
+/**
+ * Rejects side effects and non-empty fallback values in default parameters.
+ */
+export const noUnsafeParameterDefaults = createRule({
+  name: "no-unsafe-parameter-defaults",
+  meta: {
+    type: "problem",
+    docs: {
+      description:
+        "Default parameters execute at call time; pure empty destructuring defaults keep omitted arguments predictable.",
+      url: PRINCIPLE_URL.TYPES_BEAT_TESTS,
+    },
+    messages: {
+      computedDestructuring:
+        "Object parameter destructuring must use unquoted, non-computed property names.",
+      destructuringDefault:
+        "Optional destructured parameters must default to an empty object or array; put member defaults on the left-hand side.",
+      nestedDestructuring:
+        "Keep object parameter destructuring to one level; move nested extraction into the function body.",
+      sideEffect:
+        "Default parameter initializers must not call, construct, mutate, await, yield, or read a potentially effectful property.",
+    },
+    schema: [],
+    fixable: undefined,
+    hasSuggestions: false,
+  },
+  defaultOptions: [],
+  create(context) {
+    return {
+      AssignmentPattern(node) {
+        if (!isFunctionParameterDefault(node)) {
+          return;
+        }
+        if (!hasEmptyDestructuringDefault(node)) {
+          context.report({ node: node.right, messageId: "destructuringDefault" });
+          return;
+        }
+        if (isPureDefault(node.right)) {
+          return;
+        }
+        context.report({ node: node.right, messageId: "sideEffect" });
+      },
+      ObjectPattern(node) {
+        reportUnsafeObjectParameter(context, node);
+      },
+    };
+  },
+});
 
 function isFunctionParameterDefault(node: TSESTree.AssignmentPattern): boolean {
   let current: TSESTree.Node = node;
@@ -157,6 +199,13 @@ function reportUnsafeObjectParameter(
   }
 }
 
+type ObjectParameterContext = Readonly<{
+  report(descriptor: {
+    messageId: "computedDestructuring" | "nestedDestructuring";
+    node: TSESTree.Node;
+  }): void;
+}>;
+
 function isObjectParameterPattern(node: TSESTree.ObjectPattern): boolean {
   if (isDirectFunctionParameter(node)) {
     return true;
@@ -228,52 +277,3 @@ function isDeclarationOnlyFunctionNode(
 function functionOwnsNode(parent: TSESTree.FunctionLike, node: TSESTree.Node): boolean {
   return parent.params.some((parameter) => parameter === node);
 }
-
-/**
- * Rejects side effects and non-empty fallback values in default parameters.
- */
-export const noUnsafeParameterDefaults = createRule({
-  name: "no-unsafe-parameter-defaults",
-  meta: {
-    type: "problem",
-    docs: {
-      description:
-        "Default parameters execute at call time; pure empty destructuring defaults keep omitted arguments predictable.",
-      url: PRINCIPLE_URL.TYPES_BEAT_TESTS,
-    },
-    messages: {
-      computedDestructuring:
-        "Object parameter destructuring must use unquoted, non-computed property names.",
-      destructuringDefault:
-        "Optional destructured parameters must default to an empty object or array; put member defaults on the left-hand side.",
-      nestedDestructuring:
-        "Keep object parameter destructuring to one level; move nested extraction into the function body.",
-      sideEffect:
-        "Default parameter initializers must not call, construct, mutate, await, yield, or read a potentially effectful property.",
-    },
-    schema: [],
-    fixable: undefined,
-    hasSuggestions: false,
-  },
-  defaultOptions: [],
-  create(context) {
-    return {
-      AssignmentPattern(node) {
-        if (!isFunctionParameterDefault(node)) {
-          return;
-        }
-        if (!hasEmptyDestructuringDefault(node)) {
-          context.report({ node: node.right, messageId: "destructuringDefault" });
-          return;
-        }
-        if (isPureDefault(node.right)) {
-          return;
-        }
-        context.report({ node: node.right, messageId: "sideEffect" });
-      },
-      ObjectPattern(node) {
-        reportUnsafeObjectParameter(context, node);
-      },
-    };
-  },
-});
