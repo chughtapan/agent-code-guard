@@ -12,7 +12,16 @@ It first reports independent story-band violations:
   methods, which precede TypeScript `private` and ECMAScript `#private`
   methods.
 
-The rule then considers only direct calls within the same band. A top-level
+An exported function may follow unexported functions when a function earlier in
+the file calls it: it is then a step below its caller, and it can sit beside the
+functions it calls. The caller can be any function, including an arrow or a
+function passed to a wrapper. A call at module level, a recursive call, a call
+from a function that the exported function itself calls back, and a call that
+appears after the declaration do not count, so an exported function that no
+earlier function calls still leads the file. Class methods have no such
+allowance.
+
+The rule then orders direct calls within the same band. A top-level
 edge requires an unshadowed identifier that resolves to one eligible local
 function declaration. A class edge requires `this.method()` or
 `this.#method()` to name one own eligible method with matching staticness.
@@ -28,8 +37,17 @@ signatures attach to that implementation rather than becoming graph vertices.
 The graph deduplicates repeated calls, retains the earliest callsite for a
 diagnostic, collapses cycles, and ignores intra-cycle edges. An edge is ordered
 only when the caller component's last declaration occurs before the callee
-component's first declaration. This keeps shared helpers below every caller
-component and produces deterministic reports.
+component's first declaration.
+
+A callee with a single caller has one place to sit, below that caller. A helper
+that two or more functions call has no such place, so the rule accepts it
+anywhere: above its callers, between them, or below them. The callers of a
+top-level function are the functions that call it: top-level functions in any
+band, class methods, arrows, and functions passed to a wrapper. A function
+nested inside a top-level function belongs to that function. The callers of a
+method are the eligible methods of its class, in any band. A call at module
+level, members of the helper's own cycle, and the helper calling itself do not
+count.
 
 A caller inside a declaration cycle can already precede its callee while its
 cycle still does not, because the constraint applies to the whole component. The
@@ -62,6 +80,38 @@ class Service {
 }
 ```
 
+```ts
+function settingsError(message: string) {
+  return new SettingsError(message);
+}
+
+function invalidSettingsFile() {
+  return settingsError("The settings file is invalid"); // two callers share the helper
+}
+
+function databaseUnavailable() {
+  return settingsError("Could not open the database");
+}
+```
+
+```ts
+export function endpoints(options: Options) {
+  return { verify: sessionVerifier(options) };
+}
+
+function requireApiKey(key: string) {
+  return key;
+}
+
+export function sessionVerifier(options: Options) { // below its caller, beside its helper
+  return clientResolver(options);
+}
+
+function clientResolver(options: Options) {
+  return options;
+}
+```
+
 ## Flagged
 
 ```ts
@@ -81,5 +131,15 @@ function readUser() {
 
 function loadUser() {
   return readUser(); // caller must precede its callee
+}
+```
+
+```ts
+function step() {
+  return "value";
+}
+
+export function read() { // exported, and no earlier function calls it
+  return "value";
 }
 ```

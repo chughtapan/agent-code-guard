@@ -33,7 +33,7 @@ test("an ordered eight-thousand-vertex graph does not exhaust the call stack", (
     }
   }
 
-  expect(violatingEdges(edges)).toEqual([]);
+  expect(violatingEdges(edges, new Map())).toEqual([]);
 });
 
 function implementation(index: number): Implementation {

@@ -6,7 +6,7 @@ import type { TSESLint, TSESTree } from "@typescript-eslint/utils";
 import type { FunctionImplementation, Implementation, Violation } from "./stepdown-model.js";
 import { createRule } from "../utils/create-rule.js";
 import { PRINCIPLE_URL } from "../utils/principles.js";
-import { collectViolatingEdges } from "./stepdown-graph.js";
+import { collectCallOrder } from "./stepdown-graph.js";
 import {
   collectImplementations,
   diagnosticDeclaration,
@@ -17,7 +17,9 @@ type MessageIds = "declarationOutOfStoryBand" | "callerMustPrecedeCallee" | "cyc
 
 /**
  * Enforces exported/internal and class visibility story bands before ordering
- * direct local calls within each band. The rule intentionally does not fix:
+ * direct local calls within each band. An exported function that an earlier
+ * function calls may sit below its caller, and a helper with several callers
+ * may sit anywhere among them. The rule intentionally does not fix:
  * moving declarations can change evaluation order.
  */
 export const preferStepdownFunctionOrder = createRule<[], MessageIds>({
@@ -66,9 +68,10 @@ function reportViolations(
   calls: readonly TSESTree.CallExpression[],
 ): void {
   const implementations = collectImplementations(program, classBodies);
-  reportBandViolations(context, groupByContainer(implementations));
   const byFunction = functionImplementations(implementations);
-  for (const violation of collectViolatingEdges(calls, implementations, byFunction, context.sourceCode)) {
+  const { violations, belowCaller } = collectCallOrder(calls, implementations, byFunction, context.sourceCode);
+  reportBandViolations(context, groupByContainer(implementations), belowCaller);
+  for (const violation of violations) {
     reportEdgeViolation(context, violation);
   }
 }
@@ -99,20 +102,22 @@ function functionImplementations(
 function reportBandViolations(
   context: Readonly<TSESLint.RuleContext<MessageIds, []>>,
   groups: ReadonlyMap<TSESTree.Program | TSESTree.ClassBody, readonly Implementation[]>,
+  belowCaller: ReadonlySet<Implementation>,
 ): void {
   for (const members of groups.values()) {
-    reportContainerBandViolations(context, members);
+    reportContainerBandViolations(context, members, belowCaller);
   }
 }
 
 function reportContainerBandViolations(
   context: Readonly<TSESLint.RuleContext<MessageIds, []>>,
   members: readonly Implementation[],
+  belowCaller: ReadonlySet<Implementation>,
 ): void {
   let greatestBand: number | null = null;
   let greatestBandName: string | null = null;
   for (const member of members) {
-    if (greatestBand !== null && member.band < greatestBand && greatestBandName !== null) {
+    if (greatestBand !== null && member.band < greatestBand && greatestBandName !== null && !belowCaller.has(member)) {
       reportBandViolation(context, member, greatestBandName);
     }
     const nextGreatestBand = Math.max(greatestBand ?? member.band, member.band);

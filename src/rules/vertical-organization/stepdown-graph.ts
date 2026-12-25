@@ -1,11 +1,20 @@
 /**
  * @file Resolves unshadowed local function and `this`-method calls into
- * same-band edges before retaining narrative-order violations.
+ * same-container edges, and records the other functions that call a top-level
+ * function, before retaining narrative-order violations.
  */
 
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from "@typescript-eslint/utils";
 import type { Container, Edge, FunctionImplementation, Implementation, Violation } from "./stepdown-model.js";
-import { violatingEdges } from "./stepdown-scc.js";
+import { cycleMembership, violatingEdges } from "./stepdown-scc.js";
+
+type FunctionBoundary = FunctionImplementation | TSESTree.ArrowFunctionExpression;
+type OutsideCaller = Implementation | FunctionBoundary;
+
+interface EarlierCall {
+  readonly caller: Implementation | null;
+  readonly callee: Implementation;
+}
 
 interface EdgeCollection {
   readonly byFunction: WeakMap<FunctionImplementation, Implementation>;
@@ -13,52 +22,114 @@ interface EdgeCollection {
   readonly topLevelTargets: ReadonlyMap<string, Implementation>;
   readonly classTargets: ReadonlyMap<Container, ReadonlyMap<string, Implementation>>;
   readonly edges: Map<string, Edge>;
+  readonly outsideCallers: Map<Implementation, Set<OutsideCaller>>;
+  readonly earlierCalls: EarlierCall[];
+}
+
+/** Ordering facts the rule reports from one file's local calls. */
+export interface CallOrder {
+  /** Call edges whose declaration order breaks the caller-before-callee narrative. */
+  readonly violations: readonly Violation[];
+  /** Top-level functions that sit below a function that calls them. */
+  readonly belowCaller: ReadonlySet<Implementation>;
 }
 
 /**
- * Collects same-band local call edges whose declaration order violates the
- * caller-before-callee narrative.
+ * Collects the local call edges whose declaration order violates the
+ * caller-before-callee narrative, and the top-level functions that a function
+ * earlier in the file calls.
  *
  * @param calls Calls found in the source file.
  * @param implementations Eligible function and method implementations.
  * @param byFunction Implementation lookup by function node.
  * @param sourceCode ESLint source and scope model.
- * @returns Component-order violations in source order.
+ * @returns Component-order violations and the callees declared below a caller.
  */
-export function collectViolatingEdges(
+export function collectCallOrder(
   calls: readonly TSESTree.CallExpression[],
   implementations: readonly Implementation[],
   byFunction: WeakMap<FunctionImplementation, Implementation>,
   sourceCode: Readonly<TSESLint.SourceCode>,
-): readonly Violation[] {
-  const edges = new Map<string, Edge>();
+): CallOrder {
   const collection: EdgeCollection = {
     byFunction,
     sourceCode,
     topLevelTargets: uniqueTopLevelImplementations(implementations),
     classTargets: uniqueClassImplementations(implementations),
-    edges,
+    edges: new Map<string, Edge>(),
+    outsideCallers: new Map<Implementation, Set<OutsideCaller>>(),
+    earlierCalls: [],
   };
   for (const call of calls) {
-    collectEdge(call, collection);
+    collectCall(call, collection);
   }
-  return violatingEdges([...edges.values()]);
+  const edges = [...collection.edges.values()];
+  return {
+    violations: violatingEdges(edges, collection.outsideCallers),
+    belowCaller: calleesBelowCaller(collection.earlierCalls, edges),
+  };
 }
 
-function collectEdge(
+function calleesBelowCaller(
+  earlierCalls: readonly EarlierCall[],
+  edges: readonly Edge[],
+): ReadonlySet<Implementation> {
+  const inOneCycle = cycleMembership(edges);
+  return new Set(earlierCalls.flatMap(({ caller, callee }) =>
+    caller !== null && inOneCycle(caller, callee) ? [] : [callee]
+  ));
+}
+
+function collectCall(
   call: TSESTree.CallExpression,
   collection: EdgeCollection,
 ): void {
   const caller = ownerOfCall(call, collection.byFunction);
+  const topLevel = topLevelCallee(call, collection.topLevelTargets, collection.sourceCode);
+  if (topLevel !== null) {
+    collectTopLevelCall(call, caller, topLevel, collection);
+  }
   if (caller === null) {
     return;
   }
-  const callee = topLevelCallee(call, collection.topLevelTargets, collection.sourceCode) ??
-    classCallee(call, caller, collection.classTargets);
-  if (callee === null || caller.container !== callee.container || caller.band !== callee.band) {
+  const callee = topLevel ?? classCallee(call, caller, collection.classTargets);
+  if (callee === null || caller.container !== callee.container) {
     return;
   }
   rememberEarliestEdge(collection.edges, { caller, callee, call });
+}
+
+function collectTopLevelCall(
+  call: TSESTree.CallExpression,
+  caller: Implementation | null,
+  callee: Implementation,
+  collection: EdgeCollection,
+): void {
+  const outermost = outermostFunction(call);
+  if (outermost === null) {
+    return;
+  }
+  // Stryker disable next-line EqualityOperator: Equivalent mutant. A call never starts at the
+  // first character of a function declaration, so the two offsets are never equal.
+  if (call.range[0] < callee.declaration.range[0]) {
+    collection.earlierCalls.push({ caller, callee });
+  }
+  // A call inside a top-level function belongs to that function, whose own calls are edges.
+  const owner = implementationOf(outermost, collection.byFunction);
+  if (owner?.container !== callee.container) {
+    const callers = collection.outsideCallers.get(callee) ?? new Set<OutsideCaller>();
+    collection.outsideCallers.set(callee, callers.add(owner ?? outermost));
+  }
+}
+
+function outermostFunction(call: TSESTree.CallExpression): FunctionBoundary | null {
+  let outermost: FunctionBoundary | null = null;
+  for (let current: TSESTree.Node | null | undefined = call.parent; current != null; current = current.parent) {
+    if (isFunctionBoundary(current)) {
+      outermost = current;
+    }
+  }
+  return outermost;
 }
 
 function rememberEarliestEdge(edges: Map<string, Edge>, edge: Edge): void {
@@ -115,17 +186,21 @@ function ownerOfCall(
   byFunction: WeakMap<FunctionImplementation, Implementation>,
 ): Implementation | null {
   for (let current: TSESTree.Node | null | undefined = call.parent; current != null; current = current.parent) {
-    if (!isFunctionBoundary(current)) {
-      continue;
+    if (isFunctionBoundary(current)) {
+      return implementationOf(current, byFunction) ?? null;
     }
-    return current.type === AST_NODE_TYPES.ArrowFunctionExpression ? null : byFunction.get(current) ?? null;
   }
   return null;
 }
 
-function isFunctionBoundary(
-  node: TSESTree.Node,
-): node is FunctionImplementation | TSESTree.ArrowFunctionExpression {
+function implementationOf(
+  boundary: FunctionBoundary,
+  byFunction: WeakMap<FunctionImplementation, Implementation>,
+): Implementation | undefined {
+  return boundary.type === AST_NODE_TYPES.ArrowFunctionExpression ? undefined : byFunction.get(boundary);
+}
+
+function isFunctionBoundary(node: TSESTree.Node): node is FunctionBoundary {
   return node.type === AST_NODE_TYPES.FunctionDeclaration ||
     node.type === AST_NODE_TYPES.FunctionExpression ||
     node.type === AST_NODE_TYPES.ArrowFunctionExpression;
