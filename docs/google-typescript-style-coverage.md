@@ -47,7 +47,7 @@ deliberately ships no formatter rules or formatter gate.
 | Array non-index properties | **Compiler / review-only** | Typed arrays reject undeclared named properties. Dynamic or deliberately widened array values require review. |
 | Spread only values compatible with the target container | **Rule + compiler** | `@typescript-eslint/no-misused-spread` plus TypeScript assignability. |
 | Optional array/object destructuring defaults are `[]`/`{}`; defaults live on the left | **Rule** | `agent-code-guard/no-unsafe-parameter-defaults`. |
-| Object parameter destructuring is one level and non-computed | **Rule** | `agent-code-guard/no-unsafe-parameter-defaults`. |
+| Object parameter destructuring is one level and non-computed | **Rule** | `agent-code-guard/no-unsafe-parameter-defaults`. A plain rename such as `{ message: fields }` is allowed; the guide's shorthand-only preference is review-only. |
 | Prefer object over array destructuring where names improve clarity | **Review-only** | This is explicitly contextual. |
 | Computed and dict-style object keys are not mixed | **Review-only** | The correct classification depends on whether keys model an external dictionary or a record-like API. |
 | Class declaration/method semicolons and blank-line placement | **Formatting excluded** | Semicolons and vertical spacing are formatter policy. |

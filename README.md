@@ -59,7 +59,7 @@ another formatter independently.
 | `no-static-this` | Dynamic `this` dispatch from static class members |
 | `no-private-identifiers` | JavaScript `#private` fields and methods |
 | `no-redundant-public` | Explicit `public` where TypeScript already defaults to public |
-| `no-unsafe-parameter-defaults` | Effectful defaults, non-empty destructuring defaults, and deep/computed parameter destructuring |
+| `no-unsafe-parameter-defaults` | Effectful defaults, non-empty destructuring defaults, and nested, quoted, or computed parameter destructuring (a plain rename such as `{ message: fields }` is allowed) |
 | `no-unsafe-numeric-coercion` | Unary `+`, `parseFloat`, and decimal or radix-less `parseInt` |
 | `no-prototype-manipulation` | Prototype assignment and mutation APIs |
 | `no-define-property-accessors` | Descriptor accessors that hide getters/setters from TypeScript |
