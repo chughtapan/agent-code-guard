@@ -15,32 +15,55 @@ interface Component {
 /**
  * Filters same-band call edges that place a caller after a callee outside the
  * caller's strongly connected component. A callee that several functions
- * outside its own component call is a shared helper with no single caller to
+ * outside its own cycle call is a shared helper with no single caller to
  * sit below, so its edges are never violations.
  *
  * @param edges Resolved call edges between implementations of one container.
+ * @param outsideCallers Functions outside the edges that call each implementation.
  * @returns Violations carrying each offending edge and, when the caller sits in
  * a declaration cycle, the cycle member that actually follows the callee.
  */
-export function violatingEdges(edges: readonly Edge[]): readonly Violation[] {
+export function violatingEdges(
+  edges: readonly Edge[],
+  outsideCallers: ReadonlyMap<Implementation, ReadonlySet<object>>,
+): readonly Violation[] {
   const sameBand = edges.filter((edge) => edge.caller.band === edge.callee.band);
   const componentByMember = componentMembers(stronglyConnectedComponents(sameBand));
-  const shared = sharedCallees(edges, componentByMember);
+  const shared = sharedCallees(edges, outsideCallers);
   return sameBand.flatMap((edge) => shared.has(edge.callee) ? [] : violationFor(edge, componentByMember));
+}
+
+/**
+ * Builds a test for whether two implementations call each other, directly or
+ * through other implementations, in any band.
+ *
+ * @param edges Resolved call edges between implementations of one container.
+ * @returns Predicate that holds when both implementations sit in one call cycle.
+ */
+export function cycleMembership(
+  edges: readonly Edge[],
+): (caller: Implementation, callee: Implementation) => boolean {
+  const cycleByMember = componentMembers(stronglyConnectedComponents(edges));
+  return (caller, callee) => {
+    const cycle = cycleByMember.get(caller);
+    return cycle !== undefined && cycle === cycleByMember.get(callee);
+  };
 }
 
 function sharedCallees(
   edges: readonly Edge[],
-  componentByMember: ReadonlyMap<Implementation, Component>,
+  outsideCallers: ReadonlyMap<Implementation, ReadonlySet<object>>,
 ): ReadonlySet<Implementation> {
-  const callers = new Map<Implementation, Set<Implementation>>();
+  const inOneCycle = cycleMembership(edges);
+  const callers = new Map<Implementation, Set<object>>(
+    [...outsideCallers].map(([callee, outside]) => [callee, new Set<object>(outside)]),
+  );
   for (const edge of edges) {
-    // A callee with no same-band edge has no component and no violation to forgive.
-    if (componentByMember.get(edge.caller) !== componentByMember.get(edge.callee)) {
-      callers.set(edge.callee, (callers.get(edge.callee) ?? new Set<Implementation>()).add(edge.caller));
+    if (!inOneCycle(edge.caller, edge.callee)) {
+      callers.set(edge.callee, (callers.get(edge.callee) ?? new Set<object>()).add(edge.caller));
     }
   }
-  return new Set([...callers].flatMap(([callee, outside]) => outside.size > 1 ? [callee] : []));
+  return new Set([...callers].flatMap(([callee, all]) => all.size > 1 ? [callee] : []));
 }
 
 function violationFor(

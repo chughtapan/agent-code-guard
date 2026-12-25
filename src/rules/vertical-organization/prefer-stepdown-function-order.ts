@@ -6,7 +6,7 @@ import type { TSESLint, TSESTree } from "@typescript-eslint/utils";
 import type { FunctionImplementation, Implementation, Violation } from "./stepdown-model.js";
 import { createRule } from "../utils/create-rule.js";
 import { PRINCIPLE_URL } from "../utils/principles.js";
-import { collectCalleesBelowCaller, collectViolatingEdges } from "./stepdown-graph.js";
+import { collectCallOrder } from "./stepdown-graph.js";
 import {
   collectImplementations,
   diagnosticDeclaration,
@@ -68,10 +68,10 @@ function reportViolations(
   calls: readonly TSESTree.CallExpression[],
 ): void {
   const implementations = collectImplementations(program, classBodies);
-  const belowCaller = collectCalleesBelowCaller(calls, implementations, context.sourceCode);
-  reportBandViolations(context, groupByContainer(implementations), belowCaller);
   const byFunction = functionImplementations(implementations);
-  for (const violation of collectViolatingEdges(calls, implementations, byFunction, context.sourceCode)) {
+  const { violations, belowCaller } = collectCallOrder(calls, implementations, byFunction, context.sourceCode);
+  reportBandViolations(context, groupByContainer(implementations), belowCaller);
+  for (const violation of violations) {
     reportEdgeViolation(context, violation);
   }
 }

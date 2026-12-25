@@ -15,9 +15,10 @@ It first reports independent story-band violations:
 An exported function may follow unexported functions when a function earlier in
 the file calls it: it is then a step below its caller, and it can sit beside the
 functions it calls. The caller can be any function, including an arrow or a
-function passed to a wrapper. A call at module level, a recursive call, and a
-call that appears after the declaration do not count, so an exported function
-that no earlier function calls still leads the file. Class methods have no such
+function passed to a wrapper. A call at module level, a recursive call, a call
+from a function that the exported function itself calls back, and a call that
+appears after the declaration do not count, so an exported function that no
+earlier function calls still leads the file. Class methods have no such
 allowance.
 
 The rule then orders direct calls within the same band. A top-level
@@ -40,9 +41,13 @@ component's first declaration.
 
 A callee with a single caller has one place to sit, below that caller. A helper
 that two or more functions call has no such place, so the rule accepts it
-anywhere: above its callers, between them, or below them. Callers are the
-eligible functions and methods of the same container, in any band. Members of
-the helper's own cycle, and the helper calling itself, do not count.
+anywhere: above its callers, between them, or below them. The callers of a
+top-level function are the functions that call it: top-level functions in any
+band, class methods, arrows, and functions passed to a wrapper. A function
+nested inside a top-level function belongs to that function. The callers of a
+method are the eligible methods of its class, in any band. A call at module
+level, members of the helper's own cycle, and the helper calling itself do not
+count.
 
 A caller inside a declaration cycle can already precede its callee while its
 cycle still does not, because the constraint applies to the whole component. The

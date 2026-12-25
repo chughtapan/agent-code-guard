@@ -20,6 +20,7 @@ export default {
     "src/rules/vertical-organization/jsdoc-fragments.test.ts",
     "src/rules/vertical-organization/no-vacuous-jsdoc.test.ts",
     "src/rules/vertical-organization/prefer-stepdown-function-order.class.test.ts",
+    "src/rules/vertical-organization/prefer-stepdown-function-order.exported-callee.test.ts",
     "src/rules/vertical-organization/prefer-stepdown-function-order.graph.test.ts",
     "src/rules/vertical-organization/prefer-stepdown-function-order.layout.test.ts",
     "src/rules/vertical-organization/prefer-stepdown-function-order.meta.test.ts",
