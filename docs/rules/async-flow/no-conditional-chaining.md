@@ -92,7 +92,8 @@ identifier bound at module level in the same file and either:
 - it is a function declaration, a `const` function, or a function
   wrapped in `Effect.fn` / `Effect.fnUntraced`, the parameter that
   receives the value is itself optional, nullable or defaulted, and the
-  callee does not forward that parameter unresolved in turn.
+  callee does not forward that parameter unresolved in turn, itself or
+  from a function nested in it.
 
 ```ts
 export function firewall(rules: readonly FirewallRule[]) {

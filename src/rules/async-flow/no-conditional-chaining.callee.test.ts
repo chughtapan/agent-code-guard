@@ -120,6 +120,33 @@ ruleTester.run("no-conditional-chaining: resolving callee", rule, {
         }
       `,
     },
+    {
+      code: `
+        function fetchUser(id?: string) {
+          if (id === undefined) return Effect.fail(new MissingUserIdError());
+          return Effect.gen(function* () {
+            return yield* queryUser(id);
+          });
+        }
+
+        function loadUser(id?: string) {
+          return fetchUser(id);
+        }
+      `,
+    },
+    {
+      code: `
+        class Users {
+          load(id?: string) {
+            return fetchUser(id);
+          }
+        }
+
+        function fetchUser(this: Users | undefined, id?: string) {
+          return id ?? "anonymous";
+        }
+      `,
+    },
   ],
   invalid: [
     {
@@ -216,6 +243,54 @@ ruleTester.run("no-conditional-chaining: resolving callee", rule, {
         }
       `,
       errors: [{ messageId: "conditionalChaining", data: { name: "id" } }],
+    },
+    {
+      // The callee carries the absence on from a function nested in it.
+      code: `
+        function loadUser(id?: string) {
+          return fetchUser(id);
+        }
+
+        function fetchUser(id?: string) {
+          return Effect.gen(function* () {
+            return yield* queryUser(id);
+          });
+        }
+      `,
+      errors: [{ messageId: "conditionalChaining", data: { name: "id" }, line: 2 }],
+    },
+    {
+      code: `
+        const fetchUser = Effect.fn("fetchUser")(function* (id?: string) {
+          return yield* Effect.forEach(tenants, (tenant) => queryUser(tenant, id));
+        });
+
+        const loadUser = (id?: string) => fetchUser(id);
+      `,
+      errors: [{ messageId: "conditionalChaining", data: { name: "id" }, line: 6 }],
+    },
+    {
+      code: `
+        let fetchUser = (id?: string) => id ?? "anonymous";
+        fetchUser = queryUser;
+
+        function loadUser(id?: string) {
+          return fetchUser(id);
+        }
+      `,
+      errors: [{ messageId: "conditionalChaining", data: { name: "id" }, line: 5 }],
+    },
+    {
+      code: `
+        function fetchUser(this: Users | undefined, id: string) {
+          return id;
+        }
+
+        function loadUser(id?: string) {
+          return fetchUser(id);
+        }
+      `,
+      errors: [{ messageId: "conditionalChaining", data: { name: "id" }, line: 6 }],
     },
   ],
 });

@@ -56,8 +56,34 @@ export function receivingParameterName(
   if (leading.some((earlier) => earlier.type === AST_NODE_TYPES.SpreadElement)) {
     return null;
   }
-  const parameter = implementation.params[index];
+  const parameter = implementation.params.filter((declared) => !isThisParameter(declared))[index];
   return parameter === undefined ? null : absenceAdmittingParameterName(parameter);
+}
+
+/**
+ * Finds the function whose parameter an identifier refers to.
+ * @param sourceCode The source being linted.
+ * @param identifier The identifier being passed on.
+ * @returns The declaring function, or `null` when the identifier is not a parameter.
+ */
+export function parameterOwner(
+  sourceCode: Readonly<TSESLint.SourceCode>,
+  identifier: TSESTree.Identifier,
+): FunctionNode | null {
+  const variable = lexicalVariable(sourceCode.getScope(identifier), identifier.name);
+  const owners = (variable?.defs ?? [])
+    .filter((definition) => definition.type === "Parameter")
+    .map((definition) => definition.node)
+    .filter(isFunctionNode);
+  return owners[0] ?? null;
+}
+
+function isThisParameter(parameter: TSESTree.Parameter): boolean {
+  return parameter.type === AST_NODE_TYPES.Identifier && parameter.name === "this";
+}
+
+function isFunctionNode(node: TSESTree.Node): node is FunctionNode {
+  return node.type === AST_NODE_TYPES.FunctionDeclaration || isFunctionExpression(node);
 }
 
 function lexicalVariable(
@@ -85,7 +111,7 @@ function definedFunction(node: TSESTree.Node): FunctionNode | null {
   if (node.type !== AST_NODE_TYPES.VariableDeclarator || node.init === null) {
     return null;
   }
-  return functionBehind(node.init);
+  return node.parent.kind === "const" ? functionBehind(node.init) : null;
 }
 
 // A function expression, or the body handed to `Effect.fn(...)`,

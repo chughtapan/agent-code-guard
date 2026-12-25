@@ -8,6 +8,7 @@ import { PRINCIPLE_URL } from "../utils/principles.js";
 import {
   type FunctionNode,
   moduleLevelCallee,
+  parameterOwner,
   receivingParameterName,
 } from "./conditional-chaining-callee.js";
 import { unresolvedParameter } from "./conditional-chaining-parameters.js";
@@ -39,20 +40,22 @@ export const noConditionalChaining = createRule({
     const sourceCode = context.sourceCode;
     const reported = new WeakSet<TSESTree.Node>();
     const forwardsByCall: Forward[][] = [];
+    const forwardsFromNestedFunctions: Forward[] = [];
 
     function collectForwards(call: TSESTree.CallExpression): void {
-      const forwards = call.arguments
-        .filter(
-          (argument): argument is TSESTree.Identifier =>
-            argument.type === AST_NODE_TYPES.Identifier,
-        )
-        .map((argument) => forwardOfArgument(sourceCode, call, argument))
-        .filter((forward): forward is Forward => forward !== null);
-      forwardsByCall.push(forwards);
+      const owner = enclosingFunction(call);
+      const passedOn = call.arguments.filter(
+        (argument): argument is TSESTree.Identifier => argument.type === AST_NODE_TYPES.Identifier,
+      );
+      forwardsByCall.push(forwardsFrom(sourceCode, call, passedOn, () => owner));
+      const nested = passedOn.filter((argument) => parameterOwner(sourceCode, argument) !== owner);
+      forwardsFromNestedFunctions.push(
+        ...forwardsFrom(sourceCode, call, nested, (argument) => parameterOwner(sourceCode, argument)),
+      );
     }
 
     function reportUnhandledForwards(): void {
-      const everyForward = forwardsByCall.flat();
+      const everyForward = [...forwardsByCall.flat(), ...forwardsFromNestedFunctions];
       forwardsByCall
         .map((forwards) => forwards.find((forward) => !calleeResolves(forward, everyForward)))
         .filter((forward): forward is Forward => forward !== undefined)
@@ -98,12 +101,23 @@ interface Forward {
   readonly argument: TSESTree.Identifier;
 }
 
+function forwardsFrom(
+  sourceCode: Readonly<TSESLint.SourceCode>,
+  call: TSESTree.CallExpression,
+  passedOn: readonly TSESTree.Identifier[],
+  ownerOf: (argument: TSESTree.Identifier) => FunctionNode | null,
+): Forward[] {
+  return passedOn
+    .map((argument) => forwardOfArgument(sourceCode, ownerOf(argument), call, argument))
+    .filter((forward): forward is Forward => forward !== null);
+}
+
 function forwardOfArgument(
   sourceCode: Readonly<TSESLint.SourceCode>,
+  owner: FunctionNode | null,
   call: TSESTree.CallExpression,
   argument: TSESTree.Identifier,
 ): Forward | null {
-  const owner = enclosingFunction(call);
   if (owner === null) {
     return null;
   }
