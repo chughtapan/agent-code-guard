@@ -28,6 +28,15 @@ class UserService extends Effect.Service<UserService>()("UserService", {
 }) {}
 ```
 
+## Allowed (extending an exempt class declared earlier in the file)
+
+```ts
+class Signature extends Schema.Class<Signature>("Signature")({ windowHours: Schema.Positive }) {}
+class LoadSignature extends Signature.extend<LoadSignature>("LoadSignature")({ type: Schema.String }) {}
+```
+
+A base imported from another file is not followed; add `"Base.extend"` to the `factories` option for it.
+
 ## Allowed (one non-trivial class plus tag boilerplate)
 
 ```ts

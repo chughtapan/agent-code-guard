@@ -69,6 +69,23 @@ ruleTester.run("max-non-trivial-classes-per-file", rule, {
       `,
     },
     {
+      filename: "/repo/src/schema-class-extend.ts",
+      // `Base.extend` is exempt when `Base` is an exempt class declared
+      // earlier in the file, through any number of steps.
+      code: `
+        class CountSignature extends Schema.Class<CountSignature>("CountSignature")({ windowHours: Schema.Positive }) {
+          get windowMs() { return this.windowHours * 3_600_000; }
+        }
+        class MessageTypeLoad extends CountSignature.extend<MessageTypeLoad>("MessageTypeLoad")({ type: Schema.Literal("x") }) {
+          get label() { return this.type; }
+        }
+        class IncreaseSignature extends CountSignature.extend<IncreaseSignature>("IncreaseSignature")({ increase: Schema.Positive }) {
+          get ratio() { return this.increase; }
+        }
+        class LoadIncrease extends IncreaseSignature.extend<LoadIncrease>("LoadIncrease")({ type: Schema.Literal("y") }) {}
+      `,
+    },
+    {
       filename: "/repo/src/mixed.ts",
       code: `
         class FooError extends Data.TaggedError("FooError")<{}> {}
@@ -144,6 +161,36 @@ ruleTester.run("max-non-trivial-classes-per-file", rule, {
       code: `
         class A extends BaseService {}
         class B extends BaseService {}
+      `,
+      errors: [{ messageId: "tooMany" }],
+    },
+    {
+      filename: "/repo/src/extend-without-exempt-base.ts",
+      // `Other` is not an exempt class in this file, so `Other.extend` is
+      // not a factory.
+      code: `
+        class A extends Other.extend("A")({}) {}
+        class B extends Other.extend("B")({}) {}
+      `,
+      errors: [{ messageId: "tooMany" }],
+    },
+    {
+      filename: "/repo/src/extend-non-exempt-local-base.ts",
+      // A local base that counts as non-trivial does not exempt its
+      // `.extend` subclasses.
+      code: `
+        class Base { static extend(name: string) { return () => Base; } }
+        class A extends Base.extend("A")() {}
+      `,
+      errors: [{ messageId: "tooMany" }],
+    },
+    {
+      filename: "/repo/src/extend-before-base.ts",
+      // The base must be declared above the class that extends it.
+      code: `
+        class A extends Later.extend<A>("A")({}) {}
+        class B extends Later.extend<B>("B")({}) {}
+        class Later extends Schema.Class<Later>("Later")({}) {}
       `,
       errors: [{ messageId: "tooMany" }],
     },

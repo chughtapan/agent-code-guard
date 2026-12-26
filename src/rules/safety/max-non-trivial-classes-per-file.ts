@@ -9,6 +9,8 @@ import { PRINCIPLE_URL } from "../utils/principles.js";
 
 const DEFAULT_MAX = 1;
 
+const EXTEND_SUFFIX = ".extend";
+
 // Default exemption list covers Effect's tag-class factories. Override
 // via the `factories` rule option to add custom factories from other
 // frameworks.
@@ -66,9 +68,15 @@ export const maxNonTrivialClassesPerFile = createRule<Options, "tooMany">({
     const factories = new Set(options?.factories ?? DEFAULT_TAG_CLASS_FACTORIES);
     const offenders: Array<TSESTree.ClassDeclaration | TSESTree.ClassExpression> = [];
 
+    const exemptClassNames = new Set<string>();
+
     const visit = (node: TSESTree.ClassDeclaration | TSESTree.ClassExpression): void => {
-      if (!extendsTagClassFactory(node, factories)) {
+      if (!extendsTagClassFactory(node, factories, exemptClassNames)) {
         offenders.push(node);
+        return;
+      }
+      if (node.type === AST_NODE_TYPES.ClassDeclaration && node.id !== null) {
+        exemptClassNames.add(node.id.name);
       }
     };
 
@@ -96,12 +104,25 @@ type Options = readonly [{ readonly max?: number; readonly factories?: readonly 
 function extendsTagClassFactory(
   node: TSESTree.ClassDeclaration | TSESTree.ClassExpression,
   factories: ReadonlySet<string>,
+  exemptClassNames: ReadonlySet<string>,
 ): boolean {
   if (node.superClass === null) {
     return false;
   }
   const factory = factoryMemberName(node.superClass);
-  return factory !== null && factories.has(factory);
+  if (factory === null) {
+    return false;
+  }
+  return factories.has(factory) || extendsExemptClass(factory, exemptClassNames);
+}
+
+// `Base.extend` is a factory when `Base` is an exempt class declared earlier
+// in the file.
+function extendsExemptClass(factory: string, exemptClassNames: ReadonlySet<string>): boolean {
+  if (!factory.endsWith(EXTEND_SUFFIX)) {
+    return false;
+  }
+  return exemptClassNames.has(factory.slice(0, -EXTEND_SUFFIX.length));
 }
 
 function factoryMemberName(node: TSESTree.Expression): string | null {
