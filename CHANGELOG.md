@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.0.27] - 2026-12-25
+
+### Changed
+
+- `max-non-trivial-classes-per-file` exempts a class made with `Base.extend`
+  when `Base` is an exempt class declared earlier in the same file. A base
+  imported from another file is not followed; name it in `factories`.
+
 ## [0.0.26] - 2026-12-25
 
 ### Added
